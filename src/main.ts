@@ -4,6 +4,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { DomainExceptionFilter } from './api/domain-exception.filter';
+import { registerCorrelationIdHook } from './api/register-correlation-id-hook';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestFastifyApplication>(
@@ -11,28 +12,26 @@ async function bootstrap(): Promise<void> {
     new FastifyAdapter({ logger: true }),
   );
 
+  registerCorrelationIdHook(app);
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
       forbidNonWhitelisted: true,
       transform: true,
-      exceptionFactory: (validationErrors) => {
-        // Shapes class-validator's default output into the spec's
-        // VALIDATION_ERROR envelope (p.39) rather than Nest's default array.
-        return {
-          getStatus: () => 400,
-          getResponse: () => ({
-            error: {
-              code: 'VALIDATION_ERROR',
-              message: 'Request validation failed',
-              details: validationErrors.map((e) => ({
-                field: e.property,
-                reason: Object.values(e.constraints ?? {}).join(', '),
-              })),
-            },
-          }),
-        };
-      },
+      exceptionFactory: (validationErrors) => ({
+        getStatus: () => 400,
+        getResponse: () => ({
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Request validation failed',
+            details: validationErrors.map((e) => ({
+              field: e.property,
+              reason: Object.values(e.constraints ?? {}).join(', '),
+            })),
+          },
+        }),
+      }),
     }),
   );
 

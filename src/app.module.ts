@@ -1,9 +1,8 @@
-import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { APP_GUARD } from '@nestjs/core';
 import { validateEnv } from './config/env.validation';
-import { CorrelationIdMiddleware } from './api/correlation-id.middleware';
 import { JwtAuthGuard } from './api/auth/jwt-auth.guard';
 import { RolesGuard } from './api/auth/roles.guard';
 import { PersistenceModule } from './infrastructure/persistence/persistence.module';
@@ -38,8 +37,4 @@ import { DataErasureModule } from './api/data-erasure/data-erasure.module';
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
 })
-export class AppModule implements NestModule {
-  configure(consumer: MiddlewareConsumer): void {
-    consumer.apply(CorrelationIdMiddleware).forRoutes('*');
-  }
-}
+export class AppModule {}

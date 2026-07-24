@@ -12,6 +12,7 @@ import { PrismaService } from '../../src/infrastructure/persistence/prisma.servi
 import { KycTier } from '../../src/domain/value-objects/kyc-tier.enum';
 import { AuditActorType } from '../../src/domain/entities/audit-event.entity';
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { registerCorrelationIdHook } from '../../src/api/register-correlation-id-hook';
 
 /**
  * Full e2e suite: real Nest app, real HTTP via supertest, real Postgres,
@@ -33,6 +34,7 @@ describe('KYC Orchestration Service (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+    registerCorrelationIdHook(app);
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,

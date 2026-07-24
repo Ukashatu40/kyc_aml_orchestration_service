@@ -17,7 +17,7 @@
     "test:watch": "jest --watch",
     "test:integration": "jest --runInBand test/integration",
     "test:contract": "jest --runInBand test/contract",
-    "test:cov": "jest --coverage",
+    "test:coverage": "jest --runInBand src --coverage --collectCoverageFrom=\"src/domain/**/*.ts\" --collectCoverageFrom=\"src/application/**/*.ts\" --collectCoverageFrom=\"!src/**/*.spec.ts\"",
     "pretest:e2e": "rm -f secrets/local-kek.key",
     "test:e2e": "jest --config ./test/jest-e2e.json --runInBand",
     "prisma:generate": "prisma generate",

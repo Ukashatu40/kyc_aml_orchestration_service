@@ -11,6 +11,7 @@ import { CurrentUser } from '../auth/current-user.decorator';
 import { CorrelationId } from '../correlation-id.decorator';
 import { JwtPayload } from '../auth/jwt-payload.interface';
 import { Roles } from '../auth/roles.decorator';
+import { RecalculateRiskResponseDto, RiskScoreResponseDto } from './dto/risk-score-response.dto';
 
 /**
  * Deliberately thin: every method is authenticate (handled by the global
@@ -34,8 +35,8 @@ export class RiskController {
   @Roles('compliance_officer', 'ops_admin', 'system')
   @ApiOperation({ summary: 'Current risk score with factor breakdown' })
   @ApiParam({ name: 'customerId' })
-  @ApiResponse({ status: 200 })
-  @ApiResponse({ status: 404 })
+  @ApiResponse({ status: 200, type: RiskScoreResponseDto })
+  @ApiResponse({ status: 404, description: 'Customer not found' })
   async getScore(@Param('customerId') customerId: string) {
     const useCase = new GetRiskScoreUseCase(this.customerRepository);
     return useCase.execute(customerId);
@@ -46,9 +47,9 @@ export class RiskController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Force risk score recalculation' })
   @ApiParam({ name: 'customerId' })
-  @ApiResponse({ status: 200 })
-  @ApiResponse({ status: 400 })
-  @ApiResponse({ status: 404 })
+  @ApiResponse({ status: 200, type: RecalculateRiskResponseDto })
+  @ApiResponse({ status: 400, description: 'Missing factors/deltas for the given kind' })
+  @ApiResponse({ status: 404, description: 'Customer not found' })
   async recalculate(
     @Param('customerId') customerId: string,
     @Body() body: RecalculateRiskRequestDto,

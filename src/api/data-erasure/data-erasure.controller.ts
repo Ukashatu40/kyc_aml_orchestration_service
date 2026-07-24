@@ -11,6 +11,7 @@ import { CorrelationId } from '../correlation-id.decorator';
 import { JwtPayload } from '../auth/jwt-payload.interface';
 import { Roles } from '../auth/roles.decorator';
 import { DATA_ERASURE_REPOSITORY } from '../shared.tokens';
+import { DataErasureResponseDto } from './dto/erasure-response.dto';
 
 class DataErasureRequestDto {
   @ApiProperty() @IsUUID() customerId!: string;
@@ -36,7 +37,7 @@ export class DataErasureController {
   @Roles('compliance_officer', 'customer')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Submit DPDP Act erasure request' })
-  @ApiResponse({ status: 201 })
+  @ApiResponse({ status: 201, type: DataErasureResponseDto })
   async submit(
     @Body() body: DataErasureRequestDto,
     @CurrentUser() user: JwtPayload,

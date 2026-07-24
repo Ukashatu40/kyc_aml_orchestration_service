@@ -22,6 +22,12 @@ import { JwtPayload } from '../auth/jwt-payload.interface';
 import { Roles } from '../auth/roles.decorator';
 import { DocumentType } from '../../domain/value-objects/document-type.enum';
 import { EscalateKycTierUseCase } from '../../application/use-cases/escalate-kyc-tier.use-case';
+import {
+  EscalateTierResponseDto,
+  InitiateKycResponseDto,
+  KycStatusResponseDto,
+  UploadDocumentResponseDto,
+} from './dto/kyc-response.dto';
 
 /**
  * Thin per the same discipline as RiskController: every method is
@@ -45,7 +51,7 @@ export class KycController {
   @Post('initiate')
   @Roles('ops_admin', 'system')
   @ApiOperation({ summary: 'Start new KYC verification for a customer' })
-  @ApiResponse({ status: 201 })
+  @ApiResponse({ status: 201, type: InitiateKycResponseDto })
   async initiate(
     @Body() body: InitiateKycRequestDto & { customerId: string },
     @CurrentUser() user: JwtPayload,
@@ -66,6 +72,7 @@ export class KycController {
   @Roles('ops_admin', 'compliance_officer', 'system', 'customer')
   @ApiOperation({ summary: 'Check current verification status and progress' })
   @ApiParam({ name: 'requestId' })
+  @ApiResponse({ status: 200, type: KycStatusResponseDto })
   async status(@Param('requestId') requestId: string) {
     return this.getStatus.execute(requestId);
   }
@@ -75,6 +82,7 @@ export class KycController {
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Upload identity document (multipart)' })
   @ApiParam({ name: 'requestId' })
+  @ApiResponse({ status: 201, type: UploadDocumentResponseDto })
   async uploadDoc(
     @Param('requestId') requestId: string,
     @Body() body: { customerId: string; documentType: DocumentType; fileBase64: string },
@@ -111,6 +119,7 @@ export class KycController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Manual escalation to higher KYC tier' })
   @ApiParam({ name: 'requestId' })
+  @ApiResponse({ status: 201, type: EscalateTierResponseDto })
   async escalate(
     @Param('requestId') requestId: string,
     @Body()

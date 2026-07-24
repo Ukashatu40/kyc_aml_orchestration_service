@@ -1,7 +1,8 @@
 // src/application/use-cases/get-kyc-status.use-case.ts
+import { NotFoundError } from '../../application/errors/not-found.error';
 import { VerificationRequestRepositoryPort } from '../ports/verification-request-repository.port';
 
-export class KycStatusNotFoundError extends Error {
+export class KycStatusNotFoundError extends NotFoundError {
   constructor(requestId: string) {
     super(`No verification request found with ID ${requestId}`);
     this.name = 'KycStatusNotFoundError';

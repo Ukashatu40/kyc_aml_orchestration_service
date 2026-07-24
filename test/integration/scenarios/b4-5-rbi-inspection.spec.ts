@@ -30,6 +30,7 @@ describe('Scenario B4.5 — RBI On-Site Inspection', () => {
       'ALTER TABLE audit_events DISABLE TRIGGER trg_audit_events_no_delete',
     );
     await prisma.$executeRawUnsafe('TRUNCATE audit_events');
+    await prisma.verificationRequest.deleteMany({}); // ADDED — must clear before customer, per the FK
     await prisma.customer.deleteMany({});
     await prisma.$executeRawUnsafe(
       'ALTER TABLE audit_events ENABLE TRIGGER trg_audit_events_no_update',

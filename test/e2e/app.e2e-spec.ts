@@ -1,5 +1,5 @@
 // test/e2e/app.e2e-spec.ts
-import { INestApplication } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import { ValidationPipe } from '@nestjs/common';
@@ -40,9 +40,8 @@ describe('KYC Orchestration Service (e2e)', () => {
         whitelist: true,
         forbidNonWhitelisted: true,
         transform: true,
-        exceptionFactory: (validationErrors) => ({
-          getStatus: () => 400,
-          getResponse: () => ({
+        exceptionFactory: (validationErrors) =>
+          new BadRequestException({
             error: {
               code: 'VALIDATION_ERROR',
               message: 'Request validation failed',
@@ -52,7 +51,6 @@ describe('KYC Orchestration Service (e2e)', () => {
               })),
             },
           }),
-        }),
       }),
     );
     app.useGlobalFilters(new DomainExceptionFilter());
@@ -72,6 +70,7 @@ describe('KYC Orchestration Service (e2e)', () => {
       'ALTER TABLE audit_events DISABLE TRIGGER trg_audit_events_no_delete',
     );
     await prisma.$executeRawUnsafe('TRUNCATE audit_events');
+    await prisma.verificationRequest.deleteMany({}); // ADDED — must clear before customer, per the FK
     await prisma.customer.deleteMany({});
     await prisma.$executeRawUnsafe(
       'ALTER TABLE audit_events ENABLE TRIGGER trg_audit_events_no_update',

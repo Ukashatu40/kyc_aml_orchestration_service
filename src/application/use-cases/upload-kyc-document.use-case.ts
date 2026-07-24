@@ -25,15 +25,16 @@ import {
 } from '../../infrastructure/storage/document-storage.service';
 import { VendorAdapterFactory } from '../../infrastructure/vendors/vendor-adapter.factory';
 import { WorkflowConfigProvider } from './initiate-kyc.use-case';
+import { NotFoundError } from '../../application/errors/not-found.error';
 
-export class VerificationRequestNotFoundError extends Error {
+export class VerificationRequestNotFoundError extends NotFoundError {
   constructor(requestId: string) {
     super(`No verification request found with ID ${requestId}`);
     this.name = 'VerificationRequestNotFoundError';
   }
 }
 
-export class UploadDocumentCustomerNotFoundError extends Error {
+export class UploadDocumentCustomerNotFoundError extends NotFoundError {
   constructor(customerId: string) {
     super(`No customer found with ID ${customerId}`);
     this.name = 'UploadDocumentCustomerNotFoundError';

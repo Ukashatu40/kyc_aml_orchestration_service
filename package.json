@@ -18,6 +18,7 @@
     "test:integration": "jest --runInBand test/integration",
     "test:contract": "jest --runInBand test/contract",
     "test:cov": "jest --coverage",
+    "pretest:e2e": "rm -f secrets/local-kek.key",
     "test:e2e": "jest --config ./test/jest-e2e.json --runInBand",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",

@@ -1,10 +1,12 @@
 // src/application/use-cases/dispose-aml-alert.use-case.ts
+import { NotFoundError } from '../../application/errors/not-found.error';
 import { AuditActorType } from '../../domain/entities/audit-event.entity';
 import { AuditTrailPort } from '../ports/audit-trail.port';
+import { ValidationError } from '../../application/errors/validation.error';
 
 export const MIN_JUSTIFICATION_LENGTH = 50;
 
-export class JustificationTooShortError extends Error {
+export class JustificationTooShortError extends ValidationError {
   constructor(actualLength: number) {
     super(
       `Disposition justification must be at least ${MIN_JUSTIFICATION_LENGTH} characters (got ${actualLength}) — ` +
@@ -14,7 +16,7 @@ export class JustificationTooShortError extends Error {
   }
 }
 
-export class InvalidDispositionError extends Error {
+export class InvalidDispositionError extends ValidationError {
   constructor(disposition: string) {
     super(`Invalid disposition "${disposition}" — must be CLEARED or ESCALATED`);
     this.name = 'InvalidDispositionError';
@@ -49,7 +51,7 @@ export interface DisposeAmlAlertCommand {
   correlationId: string;
 }
 
-export class AmlMatchNotFoundError extends Error {
+export class AmlMatchNotFoundError extends NotFoundError {
   constructor(matchId: string) {
     super(`No AML match found with ID ${matchId}`);
     this.name = 'AmlMatchNotFoundError';

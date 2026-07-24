@@ -13,8 +13,9 @@ import { DataErasureRepositoryPort, ErasureStatus } from '../ports/data-erasure-
 import { TimerService } from '../workflow-engine/timer.service';
 import { TimerType } from '../ports/timer-repository.port';
 import { AnonymisationService } from '../../domain/data-erasure/anonymisation.service';
+import { NotFoundError } from '../../application/errors/not-found.error';
 
-export class DataErasureCustomerNotFoundError extends Error {
+export class DataErasureCustomerNotFoundError extends NotFoundError {
   constructor(customerId: string) {
     super(`No customer found with ID ${customerId}`);
     this.name = 'DataErasureCustomerNotFoundError';

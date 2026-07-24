@@ -18,8 +18,9 @@ import { AuditTrailPort } from '../ports/audit-trail.port';
 import { NotificationPort } from '../ports/notification.port';
 import { VendorAdapterFactory } from '../../infrastructure/vendors/vendor-adapter.factory';
 import { WorkflowConfigProvider } from './initiate-kyc.use-case';
+import { NotFoundError } from '../../application/errors/not-found.error';
 
-export class WebhookRequestNotFoundError extends Error {
+export class WebhookRequestNotFoundError extends NotFoundError {
   constructor(requestId: string) {
     super(`No verification request found for webhook correlation to requestId ${requestId}`);
     this.name = 'WebhookRequestNotFoundError';

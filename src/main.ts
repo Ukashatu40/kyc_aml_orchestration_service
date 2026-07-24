@@ -1,6 +1,6 @@
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
-import { ValidationPipe } from '@nestjs/common';
+import { ValidationPipe, BadRequestException } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { DomainExceptionFilter } from './api/domain-exception.filter';
@@ -19,9 +19,8 @@ async function bootstrap(): Promise<void> {
       whitelist: true,
       forbidNonWhitelisted: true,
       transform: true,
-      exceptionFactory: (validationErrors) => ({
-        getStatus: () => 400,
-        getResponse: () => ({
+      exceptionFactory: (validationErrors) =>
+        new BadRequestException({
           error: {
             code: 'VALIDATION_ERROR',
             message: 'Request validation failed',
@@ -31,7 +30,6 @@ async function bootstrap(): Promise<void> {
             })),
           },
         }),
-      }),
     }),
   );
 

@@ -15,8 +15,9 @@ import { CustomerRepositoryPort } from '../ports/customer-repository.port';
 import { VerificationRequestRepositoryPort } from '../ports/verification-request-repository.port';
 import { AuditTrailPort } from '../ports/audit-trail.port';
 import { NotificationPort } from '../ports/notification.port';
+import { NotFoundError } from '../../application/errors/not-found.error';
 
-export class CustomerNotFoundError extends Error {
+export class CustomerNotFoundError extends NotFoundError {
   constructor(customerId: string) {
     super(`No customer found with ID ${customerId}`);
     this.name = 'CustomerNotFoundError';

@@ -4,15 +4,17 @@ import { AuditActorType } from '../../domain/entities/audit-event.entity';
 import { VerificationRequestRepositoryPort } from '../ports/verification-request-repository.port';
 import { CustomerRepositoryPort } from '../ports/customer-repository.port';
 import { AuditTrailPort } from '../ports/audit-trail.port';
+import { NotFoundError } from '../../application/errors/not-found.error';
+import { ValidationError } from '../../application/errors/validation.error';
 
-export class EscalationRequestNotFoundError extends Error {
+export class EscalationRequestNotFoundError extends NotFoundError {
   constructor(requestId: string) {
     super(`No verification request found with ID ${requestId}`);
     this.name = 'EscalationRequestNotFoundError';
   }
 }
 
-export class InvalidEscalationTargetError extends Error {
+export class InvalidEscalationTargetError extends ValidationError {
   constructor(currentTier: KycTier, targetTier: KycTier) {
     super(
       `Cannot escalate from ${currentTier} to ${targetTier} — target must be a strictly higher tier`,

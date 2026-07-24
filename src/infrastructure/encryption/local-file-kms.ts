@@ -1,6 +1,6 @@
 // src/infrastructure/encryption/local-file-kms.ts
 import { randomBytes, createCipheriv, createDecipheriv } from 'crypto';
-import { readFileSync, existsSync, writeFileSync, mkdirSync } from 'fs';
+import { readFileSync, existsSync, writeFileSync, renameSync, mkdirSync } from 'fs';
 import { dirname } from 'path';
 import { KmsPort, WrappedKey } from '../../application/ports/kms.port';
 
@@ -115,6 +115,12 @@ export class LocalFileKms implements KmsPort {
         keyBase64: key.toString('base64'),
       })),
     };
-    writeFileSync(this.keyStorePath, JSON.stringify(serialisable, null, 2), { mode: 0o600 });
+    // Atomic write: write to a temp file, then rename over the real path.
+    // A process killed mid-write leaves only the temp file corrupted, never
+    // the file this loader actually reads — eliminating the "must manually
+    // delete a half-written keystore before the next run" failure mode.
+    const tempPath = `${this.keyStorePath}.tmp-${process.pid}`;
+    writeFileSync(tempPath, JSON.stringify(serialisable, null, 2), { mode: 0o600 });
+    renameSync(tempPath, this.keyStorePath);
   }
 }

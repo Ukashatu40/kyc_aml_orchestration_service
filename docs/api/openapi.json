@@ -1,0 +1,860 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/v1/risk/customer/{customerId}/score": {
+      "get": {
+        "operationId": "RiskController_getScore",
+        "summary": "Current risk score with factor breakdown",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiskScoreResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Customer not found"
+          }
+        },
+        "tags": [
+          "risk"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/risk/customer/{customerId}/recalculate": {
+      "post": {
+        "operationId": "RiskController_recalculate",
+        "summary": "Force risk score recalculation",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecalculateRiskRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecalculateRiskResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing factors/deltas for the given kind"
+          },
+          "404": {
+            "description": "Customer not found"
+          }
+        },
+        "tags": [
+          "risk"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/kyc/initiate": {
+      "post": {
+        "operationId": "KycController_initiate",
+        "summary": "Start new KYC verification for a customer",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InitiateKycResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "kyc"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/kyc/{requestId}/status": {
+      "get": {
+        "operationId": "KycController_status",
+        "summary": "Check current verification status and progress",
+        "parameters": [
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KycStatusResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "kyc"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/kyc/{requestId}/documents": {
+      "post": {
+        "operationId": "KycController_uploadDoc",
+        "summary": "Upload identity document (multipart)",
+        "parameters": [
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadDocumentResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "kyc"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/kyc/customer/{customerId}/history": {
+      "get": {
+        "operationId": "KycController_history",
+        "summary": "Complete verification history for a customer",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "kyc"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/kyc/{requestId}/escalate": {
+      "post": {
+        "operationId": "KycController_escalate",
+        "summary": "Manual escalation to higher KYC tier",
+        "parameters": [
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EscalateTierResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "kyc"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/aml/{matchId}/dispose": {
+      "post": {
+        "operationId": "AmlController_dispose",
+        "summary": "Dispose an AML alert (clear/escalate)",
+        "parameters": [
+          {
+            "name": "matchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisposeAlertRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "400": {
+            "description": "Justification under 50 characters, or invalid disposition value"
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "aml"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/webhooks/v1/video-kyc/callback": {
+      "post": {
+        "operationId": "WebhooksController_videoKycCallback",
+        "summary": "SigniVision session.completed/failed/expired webhook",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "webhooks"
+        ]
+      }
+    },
+    "/webhooks/v1/aml/monitoring-alert": {
+      "post": {
+        "operationId": "WebhooksController_amlMonitoringAlert",
+        "summary": "GlobalWatch monitoring.new_match/list_updated webhook",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "webhooks"
+        ]
+      }
+    },
+    "/webhooks/v1/ckyc/upload-status": {
+      "post": {
+        "operationId": "WebhooksController_ckycUploadStatus",
+        "summary": "CERSAI upload.confirmed/rejected/record.updated webhook",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "webhooks"
+        ]
+      }
+    },
+    "/api/v1/data/erasure-request": {
+      "post": {
+        "operationId": "DataErasureController_submit",
+        "summary": "Submit DPDP Act erasure request",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DataErasureRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataErasureResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "data-erasure"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/data/erasure-request/{requestId}": {
+      "get": {
+        "operationId": "DataErasureController_status",
+        "summary": "Check erasure request status",
+        "parameters": [
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "data-erasure"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "KYC/AML Orchestration Service",
+    "description": "BED-6D — Vendor-agnostic KYC/AML orchestration for QuickLend Financial Services. Implements RBI-aligned tiered KYC (Minimum/Full/EDD), envelope-encrypted document storage, and a tamper-evident audit trail. See /docs/architecture/ for diagrams and /docs/adr/ for design rationale.",
+    "version": "0.1.0",
+    "contact": {}
+  },
+  "tags": [
+    {
+      "name": "kyc",
+      "description": "KYC verification lifecycle — initiation, document upload, status, history, escalation"
+    },
+    {
+      "name": "aml",
+      "description": "AML/sanctions screening alert disposition"
+    },
+    {
+      "name": "risk",
+      "description": "Risk scoring — retrieval and recalculation, including automatic EDD tier upgrade"
+    },
+    {
+      "name": "data-erasure",
+      "description": "DPDP Act Section 8(7) erasure requests"
+    },
+    {
+      "name": "webhooks",
+      "description": "Inbound vendor webhook callbacks (HMAC-authenticated, not JWT)"
+    }
+  ],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "access-token": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "RiskScoreResponseDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string"
+          },
+          "riskScore": {
+            "type": "number"
+          },
+          "riskFactors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "exceedsEddThreshold": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "customerId",
+          "riskScore",
+          "riskFactors",
+          "exceedsEddThreshold"
+        ]
+      },
+      "RiskFactorInputsDto": {
+        "type": "object",
+        "properties": {
+          "productType": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "transactionAnomaly": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "jurisdictionalRisk": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "pepStatus": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "amlResults": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "productType",
+          "transactionAnomaly",
+          "jurisdictionalRisk",
+          "pepStatus",
+          "amlResults"
+        ]
+      },
+      "RiskDeltaDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 10
+          },
+          "points": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "reason",
+          "points"
+        ]
+      },
+      "RecalculateRiskRequestDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "FULL_RECALCULATION",
+              "DELTA_APPLICATION"
+            ]
+          },
+          "factors": {
+            "$ref": "#/components/schemas/RiskFactorInputsDto"
+          },
+          "deltas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RiskDeltaDto"
+            }
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "RecalculateRiskResponseDto": {
+        "type": "object",
+        "properties": {
+          "previousScore": {
+            "type": "number"
+          },
+          "newScore": {
+            "type": "number"
+          },
+          "tierUpgraded": {
+            "type": "boolean"
+          },
+          "previousTier": {
+            "type": "string"
+          },
+          "newTier": {
+            "type": "string"
+          },
+          "correlationId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "previousScore",
+          "newScore",
+          "tierUpgraded",
+          "previousTier",
+          "newTier",
+          "correlationId"
+        ]
+      },
+      "InitiateKycResponseDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "MINIMUM",
+              "FULL",
+              "EDD"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NOT_STARTED",
+              "INITIATED",
+              "DOCUMENTS_PENDING",
+              "DOCUMENTS_RECEIVED",
+              "VERIFICATION_IN_PROGRESS",
+              "VENDOR_CALLBACK_AWAITED",
+              "VERIFIED",
+              "REJECTED",
+              "ESCALATED_TO_MANUAL",
+              "EXPIRED",
+              "RE_VERIFICATION_REQUIRED",
+              "SUSPENDED"
+            ]
+          }
+        },
+        "required": [
+          "requestId",
+          "tier",
+          "status"
+        ]
+      },
+      "KycStatusResponseDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "customerId": {
+            "type": "string"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "MINIMUM",
+              "FULL",
+              "EDD"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NOT_STARTED",
+              "INITIATED",
+              "DOCUMENTS_PENDING",
+              "DOCUMENTS_RECEIVED",
+              "VERIFICATION_IN_PROGRESS",
+              "VENDOR_CALLBACK_AWAITED",
+              "VERIFIED",
+              "REJECTED",
+              "ESCALATED_TO_MANUAL",
+              "EXPIRED",
+              "RE_VERIFICATION_REQUIRED",
+              "SUSPENDED"
+            ]
+          },
+          "currentStep": {
+            "type": "object",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "completedAt": {
+            "type": "object",
+            "nullable": true
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "requestId",
+          "customerId",
+          "tier",
+          "status",
+          "currentStep",
+          "createdAt",
+          "completedAt",
+          "expiresAt"
+        ]
+      },
+      "UploadDocumentResponseDto": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string"
+          },
+          "requestStatus": {
+            "type": "string",
+            "enum": [
+              "NOT_STARTED",
+              "INITIATED",
+              "DOCUMENTS_PENDING",
+              "DOCUMENTS_RECEIVED",
+              "VERIFICATION_IN_PROGRESS",
+              "VENDOR_CALLBACK_AWAITED",
+              "VERIFIED",
+              "REJECTED",
+              "ESCALATED_TO_MANUAL",
+              "EXPIRED",
+              "RE_VERIFICATION_REQUIRED",
+              "SUSPENDED"
+            ]
+          },
+          "allRequiredDocumentsPresent": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "documentId",
+          "requestStatus",
+          "allRequiredDocumentsPresent"
+        ]
+      },
+      "EscalateTierResponseDto": {
+        "type": "object",
+        "properties": {
+          "previousTier": {
+            "type": "string",
+            "enum": [
+              "MINIMUM",
+              "FULL",
+              "EDD"
+            ]
+          },
+          "newTier": {
+            "type": "string",
+            "enum": [
+              "MINIMUM",
+              "FULL",
+              "EDD"
+            ]
+          }
+        },
+        "required": [
+          "previousTier",
+          "newTier"
+        ]
+      },
+      "DisposeAlertRequestDto": {
+        "type": "object",
+        "properties": {
+          "disposition": {
+            "type": "string",
+            "enum": [
+              "CLEARED",
+              "ESCALATED"
+            ]
+          },
+          "justification": {
+            "type": "string",
+            "minLength": 50
+          }
+        },
+        "required": [
+          "disposition",
+          "justification"
+        ]
+      },
+      "DataErasureRequestDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string"
+          },
+          "relationshipEndDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "hasActiveLoans": {
+            "type": "boolean"
+          },
+          "hasOpenInvestigations": {
+            "type": "boolean"
+          },
+          "hasPendingLitigation": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "customerId",
+          "hasActiveLoans",
+          "hasOpenInvestigations",
+          "hasPendingLitigation"
+        ]
+      },
+      "LegalHoldDto": {
+        "type": "object",
+        "properties": {
+          "holdType": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "expiryDate": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "holdType",
+          "reason",
+          "expiryDate"
+        ]
+      },
+      "DataErasureResponseDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "legalHolds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegalHoldDto"
+            }
+          },
+          "eligibleDataCategories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "retainedDataCategories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "scheduledCompletionDate": {
+            "type": "object",
+            "nullable": true
+          },
+          "customerResponse": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "requestId",
+          "status",
+          "legalHolds",
+          "eligibleDataCategories",
+          "retainedDataCategories",
+          "scheduledCompletionDate",
+          "customerResponse"
+        ]
+      }
+    }
+  }
+}

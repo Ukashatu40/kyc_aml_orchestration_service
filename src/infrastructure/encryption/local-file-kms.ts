@@ -89,10 +89,26 @@ export class LocalFileKms implements KmsPort {
         );
       }
       if (!raw.currentVersion || !Array.isArray(raw.keks) || raw.keks.length === 0) {
-        throw new Error(
-          `Keystore file at ${this.keyStorePath} is missing "currentVersion" or "keks" — malformed or from an incompatible version. ` +
-            `Delete it to force regeneration (dev only).`,
+        if (process.env.NODE_ENV === 'production') {
+          // In production a corrupt KEK file is a serious incident, not
+          // something to silently regenerate — that would mean every
+          // document encrypted under the old key becomes permanently
+          // undecryptable. Fail loudly and require deliberate operator
+          // intervention.
+          throw new Error(
+            `Keystore file at ${this.keyStorePath} is missing "currentVersion" or "keks" — malformed or from an incompatible version. ` +
+              `This is a production KEK file; do NOT delete it without understanding the impact on already-encrypted documents. ` +
+              `Escalate per the runbook's key management procedures.`,
+          );
+        }
+        // Dev/test only: a corrupt local KMS simulation file has zero real
+        // consequence (nothing production-sensitive was ever encrypted
+        // under it), so self-heal by regenerating rather than requiring a
+        // manual `rm` before every script/test run that boots the app.
+        console.warn(
+          `[LocalFileKms] Keystore file at ${this.keyStorePath} was malformed — regenerating (dev/test only, safe).`,
         );
+        return this.regenerateKeyStore();
       }
       for (const entry of raw.keks) {
         this.keksByVersion.set(entry.version, Buffer.from(entry.keyBase64, 'base64'));
@@ -122,5 +138,13 @@ export class LocalFileKms implements KmsPort {
     const tempPath = `${this.keyStorePath}.tmp-${process.pid}`;
     writeFileSync(tempPath, JSON.stringify(serialisable, null, 2), { mode: 0o600 });
     renameSync(tempPath, this.keyStorePath);
+  }
+
+  private regenerateKeyStore(): string {
+    this.keksByVersion.clear();
+    const version = 'v1';
+    this.keksByVersion.set(version, randomBytes(32));
+    this.persist();
+    return version;
   }
 }

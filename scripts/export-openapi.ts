@@ -1,3 +1,5 @@
+console.log('Script starting...');
+
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
@@ -11,10 +13,12 @@ import { AppModule } from '../src/app.module';
  * can silently drift from the real DTOs/routes. Run via `npm run docs:openapi`.
  */
 async function exportOpenApiSpec(): Promise<void> {
+  console.log('exportOpenApiSpec() started');
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(), {
-    logger: false,
+    logger: ['error', 'warn'],
   });
 
+  console.log('Nest app created successfully');
   const config = new DocumentBuilder()
     .setTitle('KYC/AML Orchestration Service')
     .setDescription(

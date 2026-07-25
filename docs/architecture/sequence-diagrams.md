@@ -145,10 +145,9 @@ sequenceDiagram
     UC->>AT: record DataErasureRequested
     UC->>LHE: evaluate(context)
     LHE-->>UC: [{holdType: PMLA, expiryDate: +3.5yr}]
-    Note over UC: holds.length > 0 -> partial erasure only
+    Note over UC: Holds exist. Partial erasure only.
     UC->>UC: categoriseDataForErasure(holds)
-    %% Wrapped in double quotes to allow slash characters safely
-    Note over UC: "marketing/comms/behavioural eligible;<br/>KYC/audit/transaction retained"
+    Note over UC: Marketing, communications and behavioural data erased. KYC, audit and transaction data retained.
     UC->>TS: scheduleCustomDurationTimer(DATA_ERASURE_DUE, +3.5yr)
     UC->>AT: record DataErasureExecuted
     UC-->>C: 201 {status: PARTIALLY_EXECUTED, legalHolds, customerResponse}

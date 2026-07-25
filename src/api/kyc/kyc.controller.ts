@@ -28,6 +28,8 @@ import {
   KycStatusResponseDto,
   UploadDocumentResponseDto,
 } from './dto/kyc-response.dto';
+import { UploadDocumentRequestDto } from './dto/upload-document.dto';
+import { EscalateTierRequestDto } from './dto/escalate-tier.dto';
 
 /**
  * Thin per the same discipline as RiskController: every method is
@@ -53,7 +55,7 @@ export class KycController {
   @ApiOperation({ summary: 'Start new KYC verification for a customer' })
   @ApiResponse({ status: 201, type: InitiateKycResponseDto })
   async initiate(
-    @Body() body: InitiateKycRequestDto & { customerId: string },
+    @Body() body: InitiateKycRequestDto,
     @CurrentUser() user: JwtPayload,
     @CorrelationId() correlationId: string,
   ) {
@@ -85,7 +87,7 @@ export class KycController {
   @ApiResponse({ status: 201, type: UploadDocumentResponseDto })
   async uploadDoc(
     @Param('requestId') requestId: string,
-    @Body() body: { customerId: string; documentType: DocumentType; fileBase64: string },
+    @Body() body: UploadDocumentRequestDto,
     @CurrentUser() user: JwtPayload,
     @CorrelationId() correlationId: string,
   ) {
@@ -119,14 +121,10 @@ export class KycController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Manual escalation to higher KYC tier' })
   @ApiParam({ name: 'requestId' })
-  @ApiResponse({ status: 201, type: EscalateTierResponseDto })
+  @ApiResponse({ status: 200, type: EscalateTierResponseDto })
   async escalate(
     @Param('requestId') requestId: string,
-    @Body()
-    body: {
-      targetTier: import('../../domain/value-objects/kyc-tier.enum').KycTier;
-      reason: string;
-    },
+    @Body() body: EscalateTierRequestDto,
     @CurrentUser() user: JwtPayload,
     @CorrelationId() correlationId: string,
   ) {

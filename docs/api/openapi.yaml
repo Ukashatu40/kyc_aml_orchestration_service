@@ -57,6 +57,12 @@ paths:
       operationId: KycController_initiate
       summary: Start new KYC verification for a customer
       parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InitiateKycRequestDto'
       responses:
         '201':
           description: ''
@@ -97,6 +103,12 @@ paths:
           in: path
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadDocumentRequestDto'
       responses:
         '201':
           description: ''
@@ -131,8 +143,14 @@ paths:
           in: path
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EscalateTierRequestDto'
       responses:
-        '201':
+        '200':
           description: ''
           content:
             application/json:
@@ -360,6 +378,23 @@ components:
         - previousTier
         - newTier
         - correlationId
+    InitiateKycRequestDto:
+      type: object
+      properties:
+        customerId:
+          type: string
+          description: The customer to initiate KYC verification for
+        loanAmountInr:
+          type: number
+        isPep:
+          type: boolean
+        isHighRiskJurisdiction:
+          type: boolean
+      required:
+        - customerId
+        - loanAmountInr
+        - isPep
+        - isHighRiskJurisdiction
     InitiateKycResponseDto:
       type: object
       properties:
@@ -439,6 +474,31 @@ components:
         - createdAt
         - completedAt
         - expiresAt
+    UploadDocumentRequestDto:
+      type: object
+      properties:
+        customerId:
+          type: string
+        documentType:
+          type: string
+          enum:
+            - AADHAAR
+            - PAN
+            - DRIVING_LICENCE
+            - ADDRESS_PROOF
+            - INCOME_PROOF
+            - VIDEO_RECORDING
+            - PHOTOGRAPH
+            - OTHER
+        fileBase64:
+          type: string
+          description: >-
+            Base64-encoded file bytes — see README known limitations re: true
+            multipart support
+      required:
+        - customerId
+        - documentType
+        - fileBase64
     UploadDocumentResponseDto:
       type: object
       properties:
@@ -465,6 +525,22 @@ components:
         - documentId
         - requestStatus
         - allRequiredDocumentsPresent
+    EscalateTierRequestDto:
+      type: object
+      properties:
+        targetTier:
+          type: string
+          enum:
+            - MINIMUM
+            - FULL
+            - EDD
+        reason:
+          type: string
+          minLength: 10
+          description: Reason for manual escalation, required for audit traceability
+      required:
+        - targetTier
+        - reason
     EscalateTierResponseDto:
       type: object
       properties:

@@ -1,11 +1,15 @@
 // src/api/kyc/dto/upload-document.dto.ts
-import { IsEnum } from 'class-validator';
+import { IsBase64, IsEnum, IsUUID } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { DocumentType } from '../../../domain/value-objects/document-type.enum';
 
 export class UploadDocumentRequestDto {
+  @ApiProperty() @IsUUID() customerId!: string;
   @ApiProperty({ enum: DocumentType }) @IsEnum(DocumentType) documentType!: DocumentType;
-  // Multipart file bytes are handled via Fastify's multipart plugin at the
-  // controller parameter level (@UploadedFile()), not as a DTO field —
-  // wired in the controller below.
+  @ApiProperty({
+    description:
+      'Base64-encoded file bytes — see README known limitations re: true multipart support',
+  })
+  @IsBase64()
+  fileBase64!: string;
 }

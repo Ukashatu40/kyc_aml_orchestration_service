@@ -6,6 +6,7 @@ import {
   SideEffectHandler,
   SideEffectParams,
 } from '../../domain/state-machine/verification-state-machine';
+import { resolveDomainEventType } from '../../domain/events/domain-event-types';
 
 export interface SideEffectActorContext {
   customerId: string;
@@ -30,7 +31,7 @@ export function createStateMachineSideEffectHandler(
   return async (params: SideEffectParams) => {
     await auditTrail.recordEvent({
       customerId: actor.customerId,
-      eventType: `StateTransition:${params.fromState}->${params.toState}`,
+      eventType: resolveDomainEventType(params.event, params.toState),
       actorType: actor.actorType,
       actorId: actor.actorId,
       correlationId: actor.correlationId,

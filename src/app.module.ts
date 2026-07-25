@@ -12,6 +12,7 @@ import { KycModule } from './api/kyc/kyc.module';
 import { AmlModule } from './api/aml/aml.module';
 import { WebhooksModule } from './api/webhooks/webhooks.module';
 import { DataErasureModule } from './api/data-erasure/data-erasure.module';
+import { AuditModule } from './api/audit/audit.module';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { DataErasureModule } from './api/data-erasure/data-erasure.module';
     AmlModule,
     WebhooksModule,
     DataErasureModule,
+    AuditModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

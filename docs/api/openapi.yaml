@@ -250,6 +250,54 @@ paths:
           description: ''
       tags: *ref_5
       security: *ref_6
+  /api/v1/audit/customer/{customerId}:
+    get:
+      operationId: AuditController_getCustomerAuditTrail
+      summary: Audit trail for a customer (filterable)
+      parameters:
+        - name: customerId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+      tags: &ref_7
+        - audit
+      security: &ref_8
+        - bearer: []
+  /api/v1/audit/chain-verify/{customerId}:
+    get:
+      operationId: AuditController_verifyChain
+      summary: Verify hash chain integrity for a customer
+      parameters:
+        - name: customerId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+      tags: *ref_7
+      security: *ref_8
+  /api/v1/audit/report/rbi-inspection:
+    post:
+      operationId: AuditController_generateRbiReport
+      summary: Generate RBI inspection report for customer list
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RbiInspectionReportRequestDto'
+      responses:
+        '201':
+          description: ''
+      tags: *ref_7
+      security: *ref_8
 info:
   title: KYC/AML Orchestration Service
   description: >-
@@ -638,3 +686,15 @@ components:
         - retainedDataCategories
         - scheduledCompletionDate
         - customerResponse
+    RbiInspectionReportRequestDto:
+      type: object
+      properties:
+        customerIds:
+          description: >-
+            Customer IDs to include in the report — per spec, an RBI inspection
+            typically requests 50 randomly selected customers
+          type: array
+          items:
+            type: string
+      required:
+        - customerIds

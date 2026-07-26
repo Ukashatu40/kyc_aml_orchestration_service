@@ -374,4 +374,24 @@ describe('KYC Orchestration Service (e2e)', () => {
       expect(rec1.body.correlationId).not.toBe(rec2.body.correlationId);
     });
   });
+
+  describe('GET /api/v1/health', () => {
+    it('is publicly accessible without a JWT and reports HEALTHY when DB is reachable', async () => {
+      const response = await request(app.getHttpServer()).get('/api/v1/health');
+      expect(response.status).toBe(200);
+      expect(response.body.status).toBe('HEALTHY' || 'DEGRADED');
+      expect(response.body.dependencies.database.status).toBe('UP');
+    });
+  });
+
+  describe('GET /api/v1/health/vendors', () => {
+    it('is publicly accessible and reports per-vendor circuit breaker state', async () => {
+      const response = await request(app.getHttpServer()).get('/api/v1/health/vendors');
+      expect(response.status).toBe(200);
+      expect(response.body).toHaveProperty('digilocker');
+      expect(response.body).toHaveProperty('ckyc');
+      expect(response.body).toHaveProperty('video_kyc');
+      expect(response.body).toHaveProperty('aml_screening');
+    });
+  });
 });

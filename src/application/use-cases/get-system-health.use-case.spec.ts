@@ -84,4 +84,21 @@ describe('GetSystemHealthUseCase', () => {
       expect.arrayContaining(['digilocker', 'ckyc', 'video_kyc', 'aml_screening']),
     );
   });
+
+  it('reports the real circuit breaker state (not hardcoded OPEN) when adapter construction fails for a reason unrelated to the circuit', async () => {
+    const factory = {
+      isEnabled: () => true,
+      getAdapter: jest.fn().mockImplementation(() => {
+        throw new Error('Missing required environment variable X');
+      }),
+      getCircuitBreaker: jest.fn().mockReturnValue({ getState: () => 'CLOSED' }),
+    } as any;
+    const useCase = new GetSystemHealthUseCase(makePrisma(true), factory);
+    const report = await useCase.execute();
+    expect(report.dependencies.vendors.digilocker.status).toBe('DOWN');
+    expect(report.dependencies.vendors.digilocker.circuitBreaker).toBe('CLOSED'); // real state, not a lie
+    expect(report.dependencies.vendors.digilocker.error).toContain(
+      'Missing required environment variable',
+    );
+  });
 });

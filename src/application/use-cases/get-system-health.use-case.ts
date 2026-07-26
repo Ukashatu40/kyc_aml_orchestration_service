@@ -14,6 +14,7 @@ export interface VendorHealthDetail {
   status: 'UP' | 'DOWN';
   circuitBreaker: 'CLOSED' | 'OPEN' | 'HALF_OPEN';
   latencyMs?: number;
+  error?: string;
 }
 
 export interface SystemHealthReport {
@@ -96,10 +97,33 @@ export class GetSystemHealthUseCase {
           circuitBreaker: health.circuitBreakerState,
           latencyMs: Date.now() - start,
         };
-      } catch {
-        result[vendorType.toLowerCase()] = { status: 'DOWN', circuitBreaker: 'OPEN' };
+      } catch (err) {
+        // Distinguish "the circuit breaker is genuinely open" from "the
+        // adapter couldn't even be constructed" (e.g. missing
+        // credentials) — the latter is a config/wiring problem, not a
+        // vendor-availability problem, and reporting it as circuitBreaker:
+        // 'OPEN' would mislead an operator into thinking the vendor
+        // itself is unreachable rather than that local setup is
+        // incomplete. Falls back to the circuit breaker's actual current
+        // state where that's independently obtainable (it doesn't
+        // require credentials to exist, only the vendors.yml config
+        // entry), and only reports 'OPEN' as a last resort.
+        const cbState = this.tryGetCircuitBreakerState(vendorType);
+        result[vendorType.toLowerCase()] = {
+          status: 'DOWN',
+          circuitBreaker: cbState,
+          error: err instanceof Error ? err.message : 'unknown error',
+        };
       }
     }
     return result;
+  }
+
+  private tryGetCircuitBreakerState(vendorType: VendorType): 'CLOSED' | 'OPEN' | 'HALF_OPEN' {
+    try {
+      return this.vendorFactory.getCircuitBreaker(vendorType).getState();
+    } catch {
+      return 'OPEN'; // truly unresolvable — no config entry at all for this vendor type
+    }
   }
 }

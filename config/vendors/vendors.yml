@@ -25,7 +25,7 @@ vendors:
       clientCertPath: CKYC_CLIENT_CERT_PATH
       clientKeyPath: CKYC_CLIENT_KEY_PATH
     settings:
-      certificateExpiryDate: '2027-01-01T00:00:00.000Z'
+      certificateExpiryDate: '2030-01-01T00:00:00.000Z'
 
   - vendorType: VIDEO_KYC
     enabled: true

@@ -379,7 +379,7 @@ describe('KYC Orchestration Service (e2e)', () => {
     it('is publicly accessible without a JWT and reports HEALTHY when DB is reachable', async () => {
       const response = await request(app.getHttpServer()).get('/api/v1/health');
       expect(response.status).toBe(200);
-      expect(response.body.status).toBe('HEALTHY' || 'DEGRADED');
+      expect(response.body.status).toBe('HEALTHY');
       expect(response.body.dependencies.database.status).toBe('UP');
     });
   });

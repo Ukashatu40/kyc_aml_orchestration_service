@@ -26,12 +26,14 @@ import {
   CUSTOMER_REPOSITORY,
   DOCUMENT_REPOSITORY,
   VERIFICATION_REQUEST_REPOSITORY,
+  VERIFICATION_STEP_REPOSITORY,
 } from '../../infrastructure/persistence/tokens';
 import { CustomerRepositoryPort } from '../../application/ports/customer-repository.port';
 import { VerificationRequestRepositoryPort } from '../../application/ports/verification-request-repository.port';
 import { DocumentRepositoryPort } from '../../application/ports/document-repository.port';
 import { AuditTrailPort } from '../../application/ports/audit-trail.port';
 import { EncryptionService } from '../../infrastructure/encryption/encryption.service';
+import { VerificationStepRepositoryPort } from '../../application/ports/verification-step-repository.port';
 
 /**
  * Wires KycController's four use cases. NotificationPort, TimerService's
@@ -83,6 +85,7 @@ import { EncryptionService } from '../../infrastructure/encryption/encryption.se
         configProvider: WorkflowConfigProvider,
         vendorFactory: VendorAdapterFactory,
         timerService: TimerService,
+        stepRepo: VerificationStepRepositoryPort,
       ) => {
         const storage = new DocumentStorageService(
           encryptionService,
@@ -100,6 +103,7 @@ import { EncryptionService } from '../../infrastructure/encryption/encryption.se
           configProvider,
           vendorFactory,
           timerService,
+          stepRepo,
         );
       },
       inject: [
@@ -112,6 +116,7 @@ import { EncryptionService } from '../../infrastructure/encryption/encryption.se
         WORKFLOW_CONFIG_PROVIDER,
         VENDOR_FACTORY,
         TIMER_SERVICE,
+        VERIFICATION_STEP_REPOSITORY,
       ],
     },
     {

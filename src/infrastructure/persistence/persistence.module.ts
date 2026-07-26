@@ -14,7 +14,9 @@ import {
   VERIFICATION_REQUEST_REPOSITORY,
   DOCUMENT_REPOSITORY,
   AUDIT_TRAIL_PORT,
+  VERIFICATION_STEP_REPOSITORY,
 } from './tokens';
+import { PrismaVerificationStepRepository } from './prisma-verification-step.repository';
 
 /**
  * @Global so PrismaService (a single connection pool) and the repository
@@ -60,6 +62,11 @@ import {
         new PrismaAuditEventRepository(prisma, enc),
       inject: [PrismaService, EncryptionService],
     },
+    {
+      provide: VERIFICATION_STEP_REPOSITORY,
+      useFactory: (prisma: PrismaService) => new PrismaVerificationStepRepository(prisma),
+      inject: [PrismaService],
+    },
   ],
   exports: [
     PrismaService,
@@ -69,6 +76,7 @@ import {
     VERIFICATION_REQUEST_REPOSITORY,
     DOCUMENT_REPOSITORY,
     AUDIT_TRAIL_PORT,
+    VERIFICATION_STEP_REPOSITORY,
   ],
 })
 export class PersistenceModule {}

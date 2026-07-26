@@ -6,6 +6,7 @@ import {
   AUDIT_TRAIL_PORT,
   CUSTOMER_REPOSITORY,
   VERIFICATION_REQUEST_REPOSITORY,
+  VERIFICATION_STEP_REPOSITORY,
 } from '../../infrastructure/persistence/tokens';
 import {
   NOTIFICATION_PORT,
@@ -20,6 +21,7 @@ import { InMemoryNotification } from '../../infrastructure/notification/in-memor
 import { WorkflowConfigProvider } from '../../application/use-cases/initiate-kyc.use-case';
 import { VendorAdapterFactory } from '../../infrastructure/vendors/vendor-adapter.factory';
 import { TimerService } from '../../application/workflow-engine/timer.service';
+import { VerificationStepRepositoryPort } from '../../application/ports/verification-step-repository.port';
 
 @Module({
   controllers: [WebhooksController],
@@ -34,6 +36,7 @@ import { TimerService } from '../../application/workflow-engine/timer.service';
         configProvider: WorkflowConfigProvider,
         vendorFactory: VendorAdapterFactory,
         timerService: TimerService,
+        stepRepo: VerificationStepRepositoryPort,
       ) =>
         new ProcessWebhookUseCase(
           customerRepo,
@@ -43,6 +46,7 @@ import { TimerService } from '../../application/workflow-engine/timer.service';
           configProvider,
           vendorFactory,
           timerService,
+          stepRepo,
         ),
       inject: [
         CUSTOMER_REPOSITORY,
@@ -52,6 +56,7 @@ import { TimerService } from '../../application/workflow-engine/timer.service';
         WORKFLOW_CONFIG_PROVIDER,
         VENDOR_FACTORY,
         TIMER_SERVICE,
+        VERIFICATION_STEP_REPOSITORY,
       ],
     },
   ],

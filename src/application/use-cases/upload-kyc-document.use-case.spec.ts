@@ -26,6 +26,7 @@ import { AuditActorType } from '../../domain/entities/audit-event.entity';
 import { DocumentType } from '../../domain/value-objects/document-type.enum';
 import { VendorType } from '../ports/kyc-vendor.port';
 import { expect, describe, it } from '@jest/globals';
+import { InMemoryVerificationStepRepository } from '../../infrastructure/persistence/in-memory-verification-step-repository';
 
 class FakeCustomerRepo implements CustomerRepositoryPort {
   private map = new Map<string, Customer>();
@@ -188,6 +189,7 @@ function makeUseCase(deps: {
     makeConfigProvider(),
     deps.vendorFactory ?? makeVendorFactory(),
     timerService,
+    new InMemoryVerificationStepRepository(),
   );
 }
 
@@ -260,6 +262,7 @@ describe('UploadKycDocumentUseCase', () => {
       configProvider,
       makeVendorFactory(),
       new TimerService(new InMemoryTimerRepository()),
+      new InMemoryVerificationStepRepository(),
     );
     const result = await useCase.execute({
       requestId: 'req-001',
@@ -366,6 +369,7 @@ describe('UploadKycDocumentUseCase', () => {
       configProvider,
       vendorFactory,
       new TimerService(timerRepo),
+      new InMemoryVerificationStepRepository(),
     );
     const result = await useCase.execute({
       requestId: 'req-001',

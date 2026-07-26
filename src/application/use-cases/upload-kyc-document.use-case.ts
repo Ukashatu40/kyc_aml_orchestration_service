@@ -26,6 +26,8 @@ import {
 import { VendorAdapterFactory } from '../../infrastructure/vendors/vendor-adapter.factory';
 import { WorkflowConfigProvider } from './initiate-kyc.use-case';
 import { NotFoundError } from '../../application/errors/not-found.error';
+import { mapStepResultsToRecords } from '../workflow-engine/step-result-mapper';
+import { VerificationStepRepositoryPort } from '../ports/verification-step-repository.port';
 
 export class VerificationRequestNotFoundError extends NotFoundError {
   constructor(requestId: string) {
@@ -68,6 +70,7 @@ export class UploadKycDocumentUseCase {
     private readonly workflowConfigProvider: WorkflowConfigProvider,
     private readonly vendorFactory: VendorAdapterFactory,
     private readonly timerService: TimerService,
+    private readonly stepRepository: VerificationStepRepositoryPort,
   ) {}
 
   async execute(command: UploadKycDocumentCommand): Promise<UploadKycDocumentResult> {
@@ -139,6 +142,9 @@ export class UploadKycDocumentUseCase {
       flags: {},
       metadata: { tier: config.tier },
     });
+
+    const stepRecords = mapStepResultsToRecords(requestId, config.steps, result.stepResults);
+    await this.stepRepository.saveMany(stepRecords);
 
     if (result.awaitingCallback) {
       await stateMachine.apply(VerificationEvent.VENDOR_ASYNC, { isAsyncVendorStep: true });

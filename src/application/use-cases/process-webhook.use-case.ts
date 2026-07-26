@@ -19,6 +19,8 @@ import { NotificationPort } from '../ports/notification.port';
 import { VendorAdapterFactory } from '../../infrastructure/vendors/vendor-adapter.factory';
 import { WorkflowConfigProvider } from './initiate-kyc.use-case';
 import { NotFoundError } from '../../application/errors/not-found.error';
+import { mapStepResultsToRecords } from '../workflow-engine/step-result-mapper';
+import { VerificationStepRepositoryPort } from '../ports/verification-step-repository.port';
 
 export class WebhookRequestNotFoundError extends NotFoundError {
   constructor(requestId: string) {
@@ -66,6 +68,7 @@ export class ProcessWebhookUseCase {
     private readonly workflowConfigProvider: WorkflowConfigProvider,
     private readonly vendorFactory: VendorAdapterFactory,
     private readonly timerService: TimerService,
+    private readonly stepRepository: VerificationStepRepositoryPort,
   ) {}
 
   async execute(command: ProcessWebhookCommand): Promise<ProcessWebhookResult> {
@@ -110,13 +113,20 @@ export class ProcessWebhookUseCase {
 
     const config = this.workflowConfigProvider.getConfig(request.toProps().tier);
     const engine = new WorkflowEngine(new VendorStepExecutor(this.vendorFactory));
-    // ... rest unchanged
+
     const result = await engine.executeWorkflow(config, {
       customerId: customer.customerId,
       requestId: command.requestId,
       flags: {},
       metadata: { tier: config.tier },
     });
+
+    const stepRecords = mapStepResultsToRecords(
+      command.requestId,
+      config.steps,
+      result.stepResults,
+    );
+    await this.stepRepository.saveMany(stepRecords);
 
     let finalStatus: VerificationStatus;
     if (result.awaitingManualStep) {

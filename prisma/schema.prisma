@@ -161,7 +161,7 @@ model VerificationStep {
   stepId                  String              @id @default(uuid()) @map("step_id") @db.Uuid
   requestId                String              @map("request_id") @db.Uuid
   request                  VerificationRequest @relation(fields: [requestId], references: [requestId])
-  vendorType               VendorType          @map("vendor_type")
+  vendorType               VendorType?          @map("vendor_type")
   vendorAdapterVersion    String              @map("vendor_adapter_version")
   stepOrder                Int                 @map("step_order")
   status                   StepStatus

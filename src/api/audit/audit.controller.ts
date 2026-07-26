@@ -4,8 +4,12 @@ import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@ne
 import { GenerateRbiInspectionReportUseCase } from '../../application/use-cases/generate-rbi-inspection-report.use-case';
 import { RbiInspectionReportRequestDto } from './dto/rbi-report-request.dto';
 import { Roles } from '../auth/roles.decorator';
-import { AUDIT_TRAIL_PORT } from '../../infrastructure/persistence/tokens';
+import {
+  AUDIT_TRAIL_PORT,
+  VERIFICATION_STEP_REPOSITORY,
+} from '../../infrastructure/persistence/tokens';
 import { PrismaAuditEventRepository } from '../../infrastructure/audit/prisma-audit-event.repository';
+import { VerificationStepRepositoryPort } from '../../application/ports/verification-step-repository.port';
 
 @ApiTags('audit')
 @ApiBearerAuth()
@@ -19,6 +23,8 @@ export class AuditController {
     // PrismaAuditEventRepository. Widening the port interface to include
     // reads is a reasonable future cleanup but out of scope for this fix.
     @Inject(AUDIT_TRAIL_PORT) private readonly auditRepository: PrismaAuditEventRepository,
+    @Inject(VERIFICATION_STEP_REPOSITORY)
+    private readonly stepRepository: VerificationStepRepositoryPort,
   ) {}
 
   @Get('customer/:customerId')
@@ -49,5 +55,13 @@ export class AuditController {
   async generateRbiReport(@Body() body: RbiInspectionReportRequestDto) {
     const useCase = new GenerateRbiInspectionReportUseCase(this.auditRepository);
     return useCase.execute(body.customerIds);
+  }
+
+  @Get('request/:requestId/steps')
+  @Roles('compliance_officer', 'ops_admin', 'system')
+  @ApiOperation({ summary: 'All verification steps attempted for a request, per Scenario B4.5' })
+  @ApiParam({ name: 'requestId' })
+  async getRequestSteps(@Param('requestId') requestId: string) {
+    return this.stepRepository.findByRequestId(requestId);
   }
 }

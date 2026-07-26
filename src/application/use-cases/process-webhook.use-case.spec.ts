@@ -16,6 +16,7 @@ import { VerificationStatus } from '../../domain/value-objects/verification-stat
 import { RiskScore } from '../../domain/value-objects/risk-score.vo';
 import { VendorType } from '../ports/kyc-vendor.port';
 import { it, expect, describe } from '@jest/globals';
+import { InMemoryVerificationStepRepository } from '../../infrastructure/persistence/in-memory-verification-step-repository';
 
 class FakeCustomerRepo implements CustomerRepositoryPort {
   private map = new Map<string, Customer>();
@@ -158,6 +159,7 @@ function makeUseCase(deps: {
     makeConfigProvider(),
     vendorFactory,
     new TimerService(timerRepo),
+    new InMemoryVerificationStepRepository(),
   );
 }
 
@@ -255,6 +257,7 @@ describe('ProcessWebhookUseCase', () => {
       configProvider,
       vendorFactory,
       new TimerService(new InMemoryTimerRepository()),
+      new InMemoryVerificationStepRepository(),
     );
     const result = await useCase.execute({
       vendorType: VendorType.VIDEO_KYC,

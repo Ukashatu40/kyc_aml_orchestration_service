@@ -1,6 +1,7 @@
 // src/infrastructure/encryption/encryption.service.ts
 import { randomBytes, createCipheriv, createDecipheriv } from 'crypto';
 import { KmsPort } from '../../application/ports/kms.port';
+import { EncryptionKeyMetadataRepositoryPort } from '../../application/ports/encryption-key-metadata-repository.port';
 
 export interface EncryptedPayload {
   ciphertext: Buffer;
@@ -30,7 +31,10 @@ const GCM_IV_LENGTH_BYTES = 12; // 96-bit IV per NIST SP 800-38D recommendation,
  * "immediately zeroes the plaintext DEK from memory after use").
  */
 export class EncryptionService {
-  constructor(private readonly kms: KmsPort) {}
+  constructor(
+    private readonly kms: KmsPort,
+    private readonly keyMetadataRepository?: EncryptionKeyMetadataRepositoryPort, // optional — existing callers (tests using InMemoryKms directly) don't break
+  ) {}
 
   generateDek(): Buffer {
     return randomBytes(AES_KEY_LENGTH_BYTES);
@@ -67,6 +71,19 @@ export class EncryptionService {
     try {
       const { ciphertext, iv, authTag } = this.encrypt(plaintext, dek);
       const wrapped = await this.kms.wrapDek(dek);
+
+      if (this.keyMetadataRepository) {
+        const existing = await this.keyMetadataRepository.findByKekVersion(wrapped.kekVersion);
+        if (!existing) {
+          await this.keyMetadataRepository.recordKeyCreated(
+            wrapped.kekVersion,
+            wrapped.kekVersion,
+            new Date(),
+          );
+        }
+        await this.keyMetadataRepository.incrementDocumentCount(wrapped.kekVersion);
+      }
+
       return {
         ciphertext,
         iv,
@@ -76,7 +93,7 @@ export class EncryptionService {
       };
     } finally {
       if (dek) {
-        dek.fill(0); // zero the plaintext DEK from memory
+        dek.fill(0);
         dek = null;
       }
     }

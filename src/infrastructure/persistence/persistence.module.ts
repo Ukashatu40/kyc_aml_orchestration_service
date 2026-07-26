@@ -15,8 +15,11 @@ import {
   DOCUMENT_REPOSITORY,
   AUDIT_TRAIL_PORT,
   VERIFICATION_STEP_REPOSITORY,
+  ENCRYPTION_KEY_METADATA_REPOSITORY,
 } from './tokens';
 import { PrismaVerificationStepRepository } from './prisma-verification-step.repository';
+import { EncryptionKeyMetadataRepositoryPort } from '../../application/ports/encryption-key-metadata-repository.port';
+import { PrismaEncryptionKeyMetadataRepository } from './prisma-encryption-key-metadata.repository';
 
 /**
  * @Global so PrismaService (a single connection pool) and the repository
@@ -37,9 +40,15 @@ import { PrismaVerificationStepRepository } from './prisma-verification-step.rep
       inject: [ConfigService],
     },
     {
+      provide: ENCRYPTION_KEY_METADATA_REPOSITORY,
+      useFactory: (prisma: PrismaService) => new PrismaEncryptionKeyMetadataRepository(prisma),
+      inject: [PrismaService],
+    },
+    {
       provide: EncryptionService,
-      useFactory: (kms: LocalFileKms) => new EncryptionService(kms),
-      inject: [KMS_PORT],
+      useFactory: (kms: LocalFileKms, metadataRepo: EncryptionKeyMetadataRepositoryPort) =>
+        new EncryptionService(kms, metadataRepo),
+      inject: [KMS_PORT, ENCRYPTION_KEY_METADATA_REPOSITORY],
     },
     {
       provide: CUSTOMER_REPOSITORY,
@@ -77,6 +86,7 @@ import { PrismaVerificationStepRepository } from './prisma-verification-step.rep
     DOCUMENT_REPOSITORY,
     AUDIT_TRAIL_PORT,
     VERIFICATION_STEP_REPOSITORY,
+    ENCRYPTION_KEY_METADATA_REPOSITORY,
   ],
 })
 export class PersistenceModule {}

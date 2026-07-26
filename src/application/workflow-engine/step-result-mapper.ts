@@ -21,10 +21,10 @@ export function mapStepResultsToRecords(
       stepOrder: configStep?.order ?? 0,
       status: result.skipped
         ? 'SKIPPED'
-        : result.succeeded
-          ? 'COMPLETED'
-          : result.awaitingCallback
-            ? 'IN_PROGRESS'
+        : result.awaitingCallback
+          ? 'IN_PROGRESS'
+          : result.succeeded
+            ? 'COMPLETED'
             : 'FAILED',
       vendorReferenceId: (result.vendorResult?.vendorReferenceId as string) ?? null,
       startedAt: result.skipped ? null : now,

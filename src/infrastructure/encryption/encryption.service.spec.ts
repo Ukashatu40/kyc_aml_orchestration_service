@@ -1,4 +1,5 @@
 // src/infrastructure/encryption/encryption.service.spec.ts
+import { InMemoryEncryptionKeyMetadataRepository } from '../../infrastructure/persistence/in-memory-encryption-key-metadata-repository';
 import { EncryptionService } from './encryption.service';
 import { InMemoryKms } from './in-memory-kms';
 import { describe, it, expect, jest } from '@jest/globals';
@@ -160,6 +161,33 @@ describe('EncryptionService', () => {
       await service.encryptDocument(Buffer.from('doc'));
       expect(capturedDek).not.toBeNull();
       expect(capturedDek!.every((byte) => byte === 0)).toBe(true); // zeroed post-use
+    });
+  });
+
+  describe('key metadata tracking (encryption_key_metadata)', () => {
+    it('records key creation on first use of a KEK version', async () => {
+      const kms = new InMemoryKms();
+      const metadataRepo = new InMemoryEncryptionKeyMetadataRepository();
+      const service = new EncryptionService(kms, metadataRepo);
+      await service.encryptDocument(Buffer.from('doc'));
+      const record = await metadataRepo.findByKekVersion(kms.getCurrentKekVersion());
+      expect(record).not.toBeNull();
+      expect(record!.status).toBe('ACTIVE');
+    });
+
+    it('increments documentCount on each document encrypted under the same KEK version', async () => {
+      const kms = new InMemoryKms();
+      const metadataRepo = new InMemoryEncryptionKeyMetadataRepository();
+      const service = new EncryptionService(kms, metadataRepo);
+      await service.encryptDocument(Buffer.from('doc1'));
+      await service.encryptDocument(Buffer.from('doc2'));
+      const record = await metadataRepo.findByKekVersion(kms.getCurrentKekVersion());
+      expect(record!.documentCount).toBe(2);
+    });
+
+    it('does not throw when no metadata repository is supplied (optional dependency)', async () => {
+      const service = new EncryptionService(new InMemoryKms());
+      await expect(service.encryptDocument(Buffer.from('doc'))).resolves.toBeDefined();
     });
   });
 });

@@ -132,19 +132,15 @@ Current status:
 
 ## Known Limitations
 
-This project was built end-to-end in a 7-day sprint with AI-assisted implementation (see `/docs/ai-usage.md`).
-
-The following are deliberate, documented scope boundaries, not oversights.
-
 | Area | Status | Notes |
-|------|--------|-------|
-| Real vendor sandbox clients | Not built | `VendorAdapterFactory` wires placeholder HTTP/SOAP clients that throw on invocation. Every adapter's *logic* (retry, circuit breaking, error mapping) is fully built and unit/contract tested against mocks. Only the live network calls to real Digilocker, CKYC, SigniVision, and GlobalWatch sandboxes are unbuilt. |
-| Multipart document upload | Base64-in-JSON placeholder | `POST /api/v1/kyc/{requestId}/documents` accepts base64-encoded file bytes in the JSON body rather than true multipart streaming. |
-| Real async webhook queueing | Synchronous inline processing | Webhook endpoints call `ProcessWebhookUseCase` directly rather than enqueueing to BullMQ and processing via a background worker. The "immediate ack within 5s" NFR is therefore trivially met, but the "async processing" requirement is not literally implemented. |
-| `VendorReferenceIndex` | Not built | Mapping a vendor's session/reference ID back to the internal `requestId` on webhook receipt is currently expected to arrive via a header or query parameter from the caller rather than being resolved internally. |
-| CKYC certificate expiry alerting | Reactive only | `CkycAdapter` correctly rejects calls once a certificate has expired, but the proactive 60/30/7-day advance-warning alerting described in the runbook is not scheduled. |
-| `AmlMatchRepository` | In-memory stub | The `aml_match_details` table exists in the Prisma schema. No repository class implements `AmlMatchRepositoryPort` against it yet. |
-| Scenario B4.2 (Sanctions Alert Cascade) | Partial | The individual alert disposition primitive (`DisposeAmlAlertUseCase`) is fully built and tested. The batch-level orchestration described in the scenario, including automatic classification of 42 false positives, automatic freezing and STR draft generation for true matches, and routing ambiguous matches to a structured queue, is not built. |
+|---|---|---|
+| Real vendor sandbox clients | Not built | `VendorAdapterFactory` wires placeholder HTTP/SOAP clients that throw on invocation. Every adapter's *logic* (retry, circuit breaking, error mapping) is fully built and unit/contract tested against mocks. |
+| Multipart document upload | Base64-in-JSON placeholder | True multipart streaming not implemented. |
+| Real async webhook queueing | Synchronous inline processing | BullMQ is a dependency but webhook endpoints call the use case directly rather than enqueueing to a background worker. |
+| `VendorReferenceIndex` | Not built | Vendor session ID → internal requestId mapping expected via header/query param from the caller. |
+| CKYC certificate expiry alerting | Reactive only | `CkycAdapter` correctly rejects expired-cert calls; proactive 60/30/7-day alerting not scheduled. |
+| CKYC webhook endpoint | Explicitly non-functional | CKYC/CERSAI has no real webhook model — `/webhooks/v1/ckyc/upload-status` now honestly reports `processed: false` with a reason rather than silently accepting unactionable traffic. |
+| STR (Suspicious Transaction Report) XML generation | Not built | Scenario B4.2's batch cascade (auto-classification, auto-freeze, STR task creation, ambiguous review queue) is fully implemented and tested. Actual FIU-IND-format XML generation is out of scope — the spec references "FIU-IND's prescribed XML format" but does not provide that schema anywhere in the document. |
 
 ---
 

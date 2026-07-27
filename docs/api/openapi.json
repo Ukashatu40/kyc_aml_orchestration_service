@@ -286,6 +286,65 @@
         ]
       }
     },
+    "/api/v1/aml/screen": {
+      "post": {
+        "operationId": "AmlController_screen",
+        "summary": "Trigger AML screening for a customer",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TriggerAmlScreeningRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "aml"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/aml/screen/{screeningId}": {
+      "get": {
+        "operationId": "AmlController_getScreening",
+        "summary": "Get screening results with match details",
+        "parameters": [
+          {
+            "name": "screeningId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "aml"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/aml/{matchId}/dispose": {
       "post": {
         "operationId": "AmlController_dispose",
@@ -318,6 +377,55 @@
             "description": "Justification under 50 characters, or invalid disposition value"
           },
           "404": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "aml"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/aml/monitor/{customerId}": {
+      "post": {
+        "operationId": "AmlController_monitor",
+        "summary": "Register customer for ongoing AML monitoring",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "aml"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/aml/batch-classify": {
+      "post": {
+        "operationId": "AmlController_batchClassify",
+        "summary": "Batch-classify AML screening matches per Scenario B4.2 — auto-clear false positives, auto-freeze true matches, queue ambiguous matches for review",
+        "parameters": [],
+        "responses": {
+          "201": {
             "description": ""
           }
         },
@@ -365,6 +473,7 @@
       "post": {
         "operationId": "WebhooksController_ckycUploadStatus",
         "summary": "CERSAI upload.confirmed/rejected/record.updated webhook",
+        "description": "CKYC/CERSAI is a pure SOAP request/response system with no webhook model — CkycAdapter.handleCallback always reports processed:false. This route exists to match the spec's endpoint table but cannot currently act on CKYC upload status changes asynchronously; upload confirmation must be polled via the CKYC search operation instead.",
         "parameters": [],
         "responses": {
           "200": {
@@ -527,6 +636,65 @@
           {
             "bearer": []
           }
+        ]
+      }
+    },
+    "/api/v1/audit/request/{requestId}/steps": {
+      "get": {
+        "operationId": "AuditController_getRequestSteps",
+        "summary": "All verification steps attempted for a request, per Scenario B4.5",
+        "parameters": [
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "audit"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "operationId": "HealthController_health",
+        "summary": "System health with vendor circuit-breaker states",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/v1/health/vendors": {
+      "get": {
+        "operationId": "HealthController_vendors",
+        "summary": "Detailed health status per vendor adapter",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "health"
         ]
       }
     }
@@ -935,6 +1103,37 @@
         "required": [
           "previousTier",
           "newTier"
+        ]
+      },
+      "TriggerAmlScreeningRequestDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "dateOfBirth": {
+            "type": "string"
+          },
+          "nationality": {
+            "type": "string"
+          },
+          "screeningType": {
+            "type": "string",
+            "enum": [
+              "SANCTIONS",
+              "PEP",
+              "ADVERSE_MEDIA",
+              "COMBINED"
+            ]
+          }
+        },
+        "required": [
+          "customerId",
+          "fullName",
+          "dateOfBirth"
         ]
       },
       "DisposeAlertRequestDto": {

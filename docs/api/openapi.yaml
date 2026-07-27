@@ -158,6 +158,39 @@ paths:
                 $ref: '#/components/schemas/EscalateTierResponseDto'
       tags: *ref_2
       security: *ref_3
+  /api/v1/aml/screen:
+    post:
+      operationId: AmlController_screen
+      summary: Trigger AML screening for a customer
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TriggerAmlScreeningRequestDto'
+      responses:
+        '201':
+          description: ''
+      tags: &ref_4
+        - aml
+      security: &ref_5
+        - bearer: []
+  /api/v1/aml/screen/{screeningId}:
+    get:
+      operationId: AmlController_getScreening
+      summary: Get screening results with match details
+      parameters:
+        - name: screeningId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+      tags: *ref_4
+      security: *ref_5
   /api/v1/aml/{matchId}/dispose:
     post:
       operationId: AmlController_dispose
@@ -181,10 +214,36 @@ paths:
           description: Justification under 50 characters, or invalid disposition value
         '404':
           description: ''
-      tags:
-        - aml
-      security:
-        - bearer: []
+      tags: *ref_4
+      security: *ref_5
+  /api/v1/aml/monitor/{customerId}:
+    post:
+      operationId: AmlController_monitor
+      summary: Register customer for ongoing AML monitoring
+      parameters:
+        - name: customerId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '201':
+          description: ''
+      tags: *ref_4
+      security: *ref_5
+  /api/v1/aml/batch-classify:
+    post:
+      operationId: AmlController_batchClassify
+      summary: >-
+        Batch-classify AML screening matches per Scenario B4.2 — auto-clear
+        false positives, auto-freeze true matches, queue ambiguous matches for
+        review
+      parameters: []
+      responses:
+        '201':
+          description: ''
+      tags: *ref_4
+      security: *ref_5
   /webhooks/v1/video-kyc/callback:
     post:
       operationId: WebhooksController_videoKycCallback
@@ -193,7 +252,7 @@ paths:
       responses:
         '200':
           description: ''
-      tags: &ref_4
+      tags: &ref_6
         - webhooks
   /webhooks/v1/aml/monitoring-alert:
     post:
@@ -203,16 +262,22 @@ paths:
       responses:
         '200':
           description: ''
-      tags: *ref_4
+      tags: *ref_6
   /webhooks/v1/ckyc/upload-status:
     post:
       operationId: WebhooksController_ckycUploadStatus
       summary: CERSAI upload.confirmed/rejected/record.updated webhook
+      description: >-
+        CKYC/CERSAI is a pure SOAP request/response system with no webhook model
+        — CkycAdapter.handleCallback always reports processed:false. This route
+        exists to match the spec's endpoint table but cannot currently act on
+        CKYC upload status changes asynchronously; upload confirmation must be
+        polled via the CKYC search operation instead.
       parameters: []
       responses:
         '200':
           description: ''
-      tags: *ref_4
+      tags: *ref_6
   /api/v1/data/erasure-request:
     post:
       operationId: DataErasureController_submit
@@ -231,9 +296,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataErasureResponseDto'
-      tags: &ref_5
+      tags: &ref_7
         - data-erasure
-      security: &ref_6
+      security: &ref_8
         - bearer: []
   /api/v1/data/erasure-request/{requestId}:
     get:
@@ -248,8 +313,8 @@ paths:
       responses:
         '200':
           description: ''
-      tags: *ref_5
-      security: *ref_6
+      tags: *ref_7
+      security: *ref_8
   /api/v1/audit/customer/{customerId}:
     get:
       operationId: AuditController_getCustomerAuditTrail
@@ -263,9 +328,9 @@ paths:
       responses:
         '200':
           description: ''
-      tags: &ref_7
+      tags: &ref_9
         - audit
-      security: &ref_8
+      security: &ref_10
         - bearer: []
   /api/v1/audit/chain-verify/{customerId}:
     get:
@@ -280,8 +345,8 @@ paths:
       responses:
         '200':
           description: ''
-      tags: *ref_7
-      security: *ref_8
+      tags: *ref_9
+      security: *ref_10
   /api/v1/audit/report/rbi-inspection:
     post:
       operationId: AuditController_generateRbiReport
@@ -296,8 +361,42 @@ paths:
       responses:
         '201':
           description: ''
-      tags: *ref_7
-      security: *ref_8
+      tags: *ref_9
+      security: *ref_10
+  /api/v1/audit/request/{requestId}/steps:
+    get:
+      operationId: AuditController_getRequestSteps
+      summary: All verification steps attempted for a request, per Scenario B4.5
+      parameters:
+        - name: requestId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+      tags: *ref_9
+      security: *ref_10
+  /api/v1/health:
+    get:
+      operationId: HealthController_health
+      summary: System health with vendor circuit-breaker states
+      parameters: []
+      responses:
+        '200':
+          description: ''
+      tags: &ref_11
+        - health
+  /api/v1/health/vendors:
+    get:
+      operationId: HealthController_vendors
+      summary: Detailed health status per vendor adapter
+      parameters: []
+      responses:
+        '200':
+          description: ''
+      tags: *ref_11
 info:
   title: KYC/AML Orchestration Service
   description: >-
@@ -607,6 +706,28 @@ components:
       required:
         - previousTier
         - newTier
+    TriggerAmlScreeningRequestDto:
+      type: object
+      properties:
+        customerId:
+          type: string
+        fullName:
+          type: string
+        dateOfBirth:
+          type: string
+        nationality:
+          type: string
+        screeningType:
+          type: string
+          enum:
+            - SANCTIONS
+            - PEP
+            - ADVERSE_MEDIA
+            - COMBINED
+      required:
+        - customerId
+        - fullName
+        - dateOfBirth
     DisposeAlertRequestDto:
       type: object
       properties:

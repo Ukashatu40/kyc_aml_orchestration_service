@@ -11,6 +11,7 @@ import { CurrentUser } from '../auth/current-user.decorator';
 import { CorrelationId } from '../correlation-id.decorator';
 import { JwtPayload } from '../auth/jwt-payload.interface';
 import { Roles } from '../auth/roles.decorator';
+import { ClassifyAmlBatchUseCase } from '../../application/use-cases/classify-aml-batch.use-case';
 
 @ApiTags('aml')
 @ApiBearerAuth()
@@ -24,6 +25,7 @@ export class AmlController {
     private readonly getScreeningResult: GetAmlScreeningResultUseCase,
     @Inject('RegisterOngoingMonitoringUseCase')
     private readonly registerMonitoring: RegisterOngoingMonitoringUseCase,
+    @Inject('ClassifyAmlBatchUseCase') private readonly classifyBatch: ClassifyAmlBatchUseCase,
   ) {}
 
   @Post('screen')
@@ -96,6 +98,35 @@ export class AmlController {
   ) {
     return this.registerMonitoring.execute({
       customerId,
+      actorId: user.sub,
+      actorType: user.actorType,
+      correlationId,
+    });
+  }
+
+  @Post('batch-classify')
+  @Roles('compliance_officer', 'ops_admin')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary:
+      'Batch-classify AML screening matches per Scenario B4.2 — auto-clear false positives, auto-freeze true matches, queue ambiguous matches for review',
+  })
+  async batchClassify(
+    @Body()
+    body: {
+      matches: Array<{
+        matchId: string;
+        customerId: string;
+        matchedName: string;
+        matchedList: string;
+        matchConfidencePercent: number;
+      }>;
+    },
+    @CurrentUser() user: JwtPayload,
+    @CorrelationId() correlationId: string,
+  ) {
+    return this.classifyBatch.execute({
+      matches: body.matches,
       actorId: user.sub,
       actorType: user.actorType,
       correlationId,

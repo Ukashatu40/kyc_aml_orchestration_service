@@ -37,6 +37,8 @@ export enum DomainEventType {
   AML_ALERT_ESCALATED = 'AmlAlertEscalated',
   MANUAL_TIER_ESCALATION = 'ManualTierEscalation',
   STATE_TRANSITION_GENERIC = 'StateTransitionGeneric', // fallback for transitions with no more specific named event
+  AML_ALERT_UNDER_REVIEW = 'AmlAlertUnderReview',
+  STR_PREPARATION_TASK_CREATED = 'StrPreparationTaskCreated',
 }
 
 import { VerificationEvent } from '../state-machine/verification-state-machine';

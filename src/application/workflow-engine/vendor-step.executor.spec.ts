@@ -1,7 +1,9 @@
 // src/application/workflow-engine/vendor-step.executor.spec.ts
 import { VendorStepExecutor } from './vendor-step.executor';
 import { VendorAdapterFactory } from '../../infrastructure/vendors/vendor-adapter.factory';
-import { VendorType } from '../ports/kyc-vendor.port';
+import { InternalErrorCategory, VendorType } from '../ports/kyc-vendor.port';
+import { MetricsRegistry } from '../../infrastructure/monitoring/metrics.registry';
+import { VendorNormalisedError } from '../ports/internal-error';
 import { WorkflowStepYaml } from './workflow-config.schema';
 import { it, expect, describe } from '@jest/globals';
 
@@ -86,5 +88,84 @@ describe('VendorStepExecutor', () => {
     const result = await executor.executeVendorStep(step, context);
     expect(result.normalisedData.awaitingCallback).toBe(true);
     expect(adapter.fetchResult).not.toHaveBeenCalled();
+  });
+});
+
+describe('VendorStepExecutor — metrics', () => {
+  it('records vendor request duration on success', async () => {
+    const { factory } = makeFactory({
+      initiateVerification: jest
+        .fn()
+        .mockResolvedValue({ vendorReferenceId: 'ref-1', isAsync: false }),
+      fetchResult: jest
+        .fn()
+        .mockResolvedValue({ vendorReferenceId: 'ref-1', success: true, normalisedData: {} }),
+    });
+    const metrics = new MetricsRegistry();
+    const observeSpy = jest.spyOn(metrics.vendorRequestDurationSeconds, 'observe');
+    const executor = new VendorStepExecutor(factory, metrics);
+    const step = {
+      stepName: 'x',
+      vendorType: VendorType.CKYC,
+      order: 1,
+      parallelGroup: null,
+      guardExpression: null,
+      timeoutSeconds: 30,
+    } as WorkflowStepYaml;
+    await executor.executeVendorStep(step, context);
+    expect(observeSpy).toHaveBeenCalled();
+  });
+
+  it('records vendor_error_total on a VendorNormalisedError', async () => {
+    const { factory } = makeFactory({
+      initiateVerification: jest
+        .fn()
+        .mockRejectedValue(
+          new VendorNormalisedError(
+            InternalErrorCategory.VENDOR_UNAVAILABLE,
+            true,
+            'x',
+            VendorType.CKYC,
+            'down',
+          ),
+        ),
+    });
+    const metrics = new MetricsRegistry();
+    const incSpy = jest.spyOn(metrics.vendorErrorTotal, 'inc');
+    const executor = new VendorStepExecutor(factory, metrics);
+    const step = {
+      stepName: 'x',
+      vendorType: VendorType.CKYC,
+      order: 1,
+      parallelGroup: null,
+      guardExpression: null,
+      timeoutSeconds: 30,
+    } as WorkflowStepYaml;
+    await expect(executor.executeVendorStep(step, context)).rejects.toThrow();
+    expect(incSpy).toHaveBeenCalledWith({
+      vendor: VendorType.CKYC,
+      error_category: InternalErrorCategory.VENDOR_UNAVAILABLE,
+    });
+  });
+
+  it('does not throw when no metrics registry is supplied', async () => {
+    const { factory } = makeFactory({
+      initiateVerification: jest
+        .fn()
+        .mockResolvedValue({ vendorReferenceId: 'ref-1', isAsync: false }),
+      fetchResult: jest
+        .fn()
+        .mockResolvedValue({ vendorReferenceId: 'ref-1', success: true, normalisedData: {} }),
+    });
+    const executor = new VendorStepExecutor(factory);
+    const step = {
+      stepName: 'x',
+      vendorType: VendorType.CKYC,
+      order: 1,
+      parallelGroup: null,
+      guardExpression: null,
+      timeoutSeconds: 30,
+    } as WorkflowStepYaml;
+    await expect(executor.executeVendorStep(step, context)).resolves.toBeDefined();
   });
 });

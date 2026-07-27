@@ -1,4 +1,3 @@
-// src/application/workflow-engine/state-machine-side-effects.ts
 import { AuditActorType } from '../../domain/entities/audit-event.entity';
 import { AuditTrailPort } from '../ports/audit-trail.port';
 import { NotificationPort } from '../ports/notification.port';
@@ -7,6 +6,7 @@ import {
   SideEffectParams,
 } from '../../domain/state-machine/verification-state-machine';
 import { resolveDomainEventType } from '../../domain/events/domain-event-types';
+import { MetricsRegistry } from '../../infrastructure/monitoring/metrics.registry';
 
 export interface SideEffectActorContext {
   customerId: string;
@@ -27,16 +27,25 @@ export function createStateMachineSideEffectHandler(
   auditTrail: AuditTrailPort,
   notifications: NotificationPort,
   actor: SideEffectActorContext,
+  metrics?: MetricsRegistry, // optional — existing test call sites without metrics keep working unchanged
 ): SideEffectHandler {
   return async (params: SideEffectParams) => {
+    const eventType = resolveDomainEventType(params.event, params.toState);
+
     await auditTrail.recordEvent({
       customerId: actor.customerId,
-      eventType: resolveDomainEventType(params.event, params.toState),
+      eventType,
       actorType: actor.actorType,
       actorId: actor.actorId,
       correlationId: actor.correlationId,
       eventPayload: { event: params.event, fromState: params.fromState, toState: params.toState },
     });
+
+    metrics?.kycStatusTransitionsTotal.inc({
+      from_state: params.fromState,
+      to_state: params.toState,
+    });
+    metrics?.auditEventsTotal.inc({ event_type: eventType, actor_type: actor.actorType });
 
     const notifyingEvents = new Set([
       'docs.requested',

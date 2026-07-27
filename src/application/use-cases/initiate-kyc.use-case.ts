@@ -16,6 +16,7 @@ import { VerificationRequestRepositoryPort } from '../ports/verification-request
 import { AuditTrailPort } from '../ports/audit-trail.port';
 import { NotificationPort } from '../ports/notification.port';
 import { NotFoundError } from '../../application/errors/not-found.error';
+import { MetricsRegistry } from '../../infrastructure/monitoring/metrics.registry';
 
 export class CustomerNotFoundError extends NotFoundError {
   constructor(customerId: string) {
@@ -61,6 +62,7 @@ export class InitiateKycUseCase {
     private readonly notifications: NotificationPort,
     private readonly workflowConfigProvider: WorkflowConfigProvider,
     private readonly tierSelector: TierSelector = new TierSelector(),
+    private readonly metrics?: MetricsRegistry,
   ) {}
 
   async execute(command: InitiateKycCommand): Promise<InitiateKycResult> {
@@ -76,6 +78,8 @@ export class InitiateKycUseCase {
     };
     const tier = this.tierSelector.selectTier(tierContext);
     const config = this.workflowConfigProvider.getConfig(tier);
+
+    this.metrics?.kycInitiationTotal.inc({ tier, product_type: 'unspecified' });
 
     const requestId = randomUUID();
     const expiresAt = new Date(Date.now() + config.targetCompletionMinutes * 60 * 1000);
@@ -98,6 +102,7 @@ export class InitiateKycUseCase {
         actorType: command.actorType,
         correlationId: command.correlationId,
       },
+      this.metrics,
     );
     const stateMachine = new VerificationStateMachine(
       VerificationStatus.NOT_STARTED,

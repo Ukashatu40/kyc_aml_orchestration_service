@@ -14,6 +14,7 @@ import { WebhooksModule } from './api/webhooks/webhooks.module';
 import { DataErasureModule } from './api/data-erasure/data-erasure.module';
 import { AuditModule } from './api/audit/audit.module';
 import { HealthModule } from './api/health/health.module';
+import { MonitoringModule } from './infrastructure/monitoring/monitoring.module';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { HealthModule } from './api/health/health.module';
     DataErasureModule,
     AuditModule,
     HealthModule,
+    MonitoringModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

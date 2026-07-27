@@ -4,20 +4,14 @@ import { KycTier } from '../../domain/value-objects/kyc-tier.enum';
 import { VendorVerificationResult, VerificationContext } from '../ports/kyc-vendor.port';
 import { WorkflowExecutionContext, WorkflowStepExecutor } from './workflow-engine.types';
 import { WorkflowStepYaml } from './workflow-config.schema';
+import { MetricsRegistry } from '../../infrastructure/monitoring/metrics.registry';
+import { VendorNormalisedError } from '../ports/internal-error';
 
-/**
- * Bridges the vendor-agnostic WorkflowEngine (Day 3) to the concrete
- * VendorAdapterFactory (Day 2). For synchronous vendor steps (Digilocker,
- * CKYC, AML) — call initiateVerification then immediately fetchResult,
- * matching how every adapter's contract test exercises them. For async
- * steps (video-kyc-session, the only one flagged isAsync: true in
- * edd.yml) — call initiateVerification only, and signal WorkflowEngine to
- * halt via the awaitingCallback marker; the actual completion arrives
- * later when ProcessWebhookUseCase invokes the adapter's handleCallback,
- * which is a separate execution path entirely, not this executor.
- */
 export class VendorStepExecutor implements WorkflowStepExecutor {
-  constructor(private readonly vendorFactory: VendorAdapterFactory) {}
+  constructor(
+    private readonly vendorFactory: VendorAdapterFactory,
+    private readonly metrics?: MetricsRegistry, // optional, same non-breaking pattern
+  ) {}
 
   async executeVendorStep(
     step: WorkflowStepYaml,
@@ -37,16 +31,38 @@ export class VendorStepExecutor implements WorkflowStepExecutor {
       metadata: context.metadata,
     };
 
-    const initiation = await adapter.initiateVerification(verificationContext);
+    const start = Date.now();
+    try {
+      const initiation = await adapter.initiateVerification(verificationContext);
 
-    if (step.isAsync && initiation.isAsync) {
-      return {
-        vendorReferenceId: initiation.vendorReferenceId,
-        success: true,
-        normalisedData: { awaitingCallback: true },
-      };
+      if (step.isAsync && initiation.isAsync) {
+        this.recordDuration(step.vendorType, 'initiate', start);
+        return {
+          vendorReferenceId: initiation.vendorReferenceId,
+          success: true,
+          normalisedData: { awaitingCallback: true },
+        };
+      }
+
+      const result = await adapter.fetchResult(initiation.vendorReferenceId);
+      this.recordDuration(step.vendorType, 'fetchResult', start);
+      return result;
+    } catch (err) {
+      this.recordDuration(step.vendorType, 'error', start);
+      if (err instanceof VendorNormalisedError) {
+        this.metrics?.vendorErrorTotal.inc({
+          vendor: step.vendorType,
+          error_category: err.category,
+        });
+      }
+      throw err;
     }
+  }
 
-    return adapter.fetchResult(initiation.vendorReferenceId);
+  private recordDuration(vendorType: string, operation: string, start: number): void {
+    this.metrics?.vendorRequestDurationSeconds.observe(
+      { vendor: vendorType, operation },
+      (Date.now() - start) / 1000,
+    );
   }
 }

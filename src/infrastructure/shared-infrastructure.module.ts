@@ -18,6 +18,7 @@ import {
   WORKFLOW_CONFIG_PROVIDER,
 } from '../api/shared.tokens';
 import { WebhookDeduplicationPort } from '../application/ports/webhook-deduplication.port';
+import { MetricsRegistry } from './monitoring/metrics.registry';
 
 /**
  * NOTE ON VENDOR CLIENTS: real Digilocker/CKYC/SigniVision/GlobalWatch
@@ -90,12 +91,15 @@ function buildWorkflowConfigProvider(): WorkflowConfigProvider {
     { provide: WORKFLOW_CONFIG_PROVIDER, useFactory: buildWorkflowConfigProvider },
     {
       provide: VENDOR_FACTORY,
-      useFactory: () => {
+      //  ADDED: Inject MetricsRegistry directly into the factory method
+      useFactory: (metrics: MetricsRegistry) => {
         const config = loadVendorsConfig('config/vendors/vendors.yml');
         const clients = buildPlaceholderVendorClients();
         const dedup: WebhookDeduplicationPort = new InMemoryWebhookDeduplication();
-        return new VendorAdapterFactory(config, clients, dedup);
+        //  ADDED: Pass metrics through to the factory constructor
+        return new VendorAdapterFactory(config, clients, dedup, metrics);
       },
+      inject: [MetricsRegistry], //  ADDED: Tell NestJS DI to resolve the global registry
     },
   ],
   exports: [NOTIFICATION_PORT, TIMER_SERVICE, WORKFLOW_CONFIG_PROVIDER, VENDOR_FACTORY],

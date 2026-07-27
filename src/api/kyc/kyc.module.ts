@@ -34,6 +34,7 @@ import { DocumentRepositoryPort } from '../../application/ports/document-reposit
 import { AuditTrailPort } from '../../application/ports/audit-trail.port';
 import { EncryptionService } from '../../infrastructure/encryption/encryption.service';
 import { VerificationStepRepositoryPort } from '../../application/ports/verification-step-repository.port';
+import { MetricsRegistry } from '../../infrastructure/monitoring/metrics.registry'; // IMPORT REGISTRY
 
 /**
  * Wires KycController's four use cases. NotificationPort, TimerService's
@@ -57,6 +58,7 @@ import { VerificationStepRepositoryPort } from '../../application/ports/verifica
         auditTrail: AuditTrailPort,
         notifications: InMemoryNotification,
         configProvider: WorkflowConfigProvider,
+        metrics: MetricsRegistry, //  INJECTED
       ) =>
         new InitiateKycUseCase(
           customerRepo,
@@ -64,6 +66,8 @@ import { VerificationStepRepositoryPort } from '../../application/ports/verifica
           auditTrail,
           notifications,
           configProvider,
+          undefined, // Retain fallback for tierSelector positioning if it is skipped
+          metrics, //  PASSED THROUGH
         ),
       inject: [
         CUSTOMER_REPOSITORY,
@@ -71,6 +75,7 @@ import { VerificationStepRepositoryPort } from '../../application/ports/verifica
         AUDIT_TRAIL_PORT,
         NOTIFICATION_PORT,
         WORKFLOW_CONFIG_PROVIDER,
+        MetricsRegistry, //  ADDED TO INJECT
       ],
     },
     {
@@ -86,6 +91,7 @@ import { VerificationStepRepositoryPort } from '../../application/ports/verifica
         vendorFactory: VendorAdapterFactory,
         timerService: TimerService,
         stepRepo: VerificationStepRepositoryPort,
+        metrics: MetricsRegistry, //  INJECTED
       ) => {
         const storage = new DocumentStorageService(
           encryptionService,
@@ -104,6 +110,7 @@ import { VerificationStepRepositoryPort } from '../../application/ports/verifica
           vendorFactory,
           timerService,
           stepRepo,
+          metrics, //  PASSED THROUGH
         );
       },
       inject: [
@@ -117,6 +124,7 @@ import { VerificationStepRepositoryPort } from '../../application/ports/verifica
         VENDOR_FACTORY,
         TIMER_SERVICE,
         VERIFICATION_STEP_REPOSITORY,
+        MetricsRegistry, //  ADDED TO INJECT
       ],
     },
     {

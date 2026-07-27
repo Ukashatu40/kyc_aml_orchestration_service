@@ -28,6 +28,7 @@ import { WorkflowConfigProvider } from './initiate-kyc.use-case';
 import { NotFoundError } from '../../application/errors/not-found.error';
 import { mapStepResultsToRecords } from '../workflow-engine/step-result-mapper';
 import { VerificationStepRepositoryPort } from '../ports/verification-step-repository.port';
+import { MetricsRegistry } from '../../infrastructure/monitoring/metrics.registry';
 
 export class VerificationRequestNotFoundError extends NotFoundError {
   constructor(requestId: string) {
@@ -71,6 +72,7 @@ export class UploadKycDocumentUseCase {
     private readonly vendorFactory: VendorAdapterFactory,
     private readonly timerService: TimerService,
     private readonly stepRepository: VerificationStepRepositoryPort,
+    private readonly metrics?: MetricsRegistry,
   ) {}
 
   async execute(command: UploadKycDocumentCommand): Promise<UploadKycDocumentResult> {
@@ -101,6 +103,7 @@ export class UploadKycDocumentUseCase {
         actorType: command.actorType,
         correlationId: command.correlationId,
       },
+      this.metrics,
     );
     const stateMachine = new VerificationStateMachine(request.status, sideEffectHandler);
     await stateMachine.apply(VerificationEvent.DOC_UPLOADED, { documentValidNotExpired: true });

@@ -8,6 +8,7 @@ import { DigilockerAdapter } from './digilocker/digilocker.adapter';
 import { CkycAdapter } from './ckyc/ckyc.adapter';
 import { VideoKycAdapter } from './video-kyc/video-kyc.adapter';
 import { AmlScreeningAdapter } from './aml-screening/aml-screening.adapter';
+import { MetricsRegistry } from '../../infrastructure/monitoring/metrics.registry';
 
 /**
  * Instantiates the correct KycVendorPort adapter for a given VendorType,
@@ -25,6 +26,7 @@ export class VendorAdapterFactory {
     private readonly config: VendorsYamlConfig,
     private readonly clients: VendorClientRegistry,
     private readonly dedup: WebhookDeduplicationPort,
+    private readonly metrics?: MetricsRegistry,
   ) {
     this.entriesByType = new Map(this.config.vendors.map((entry) => [entry.vendorType, entry]));
   }
@@ -53,7 +55,16 @@ export class VendorAdapterFactory {
     if (!entry) {
       throw new Error(`No vendors.yml entry found for vendor type ${vendorType}`);
     }
-    return this.getOrCreateCircuitBreaker(entry);
+    const cb = this.getOrCreateCircuitBreaker(entry);
+    if (this.metrics) {
+      cb.onTransition((event) => {
+        this.metrics!.circuitBreakerState.set(
+          { vendor: event.vendorType },
+          this.metrics!.circuitBreakerStateToNumber(event.toState),
+        );
+      });
+    }
+    return cb;
   }
 
   isEnabled(vendorType: VendorType): boolean {

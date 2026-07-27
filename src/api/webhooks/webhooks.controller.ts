@@ -59,11 +59,25 @@ export class WebhooksController {
   @Post('ckyc/upload-status')
   @Public()
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'CERSAI upload.confirmed/rejected/record.updated webhook' })
+  @ApiOperation({
+    summary: 'CERSAI upload.confirmed/rejected/record.updated webhook',
+    description:
+      'CKYC/CERSAI is a pure SOAP request/response system with no webhook model — ' +
+      'CkycAdapter.handleCallback always reports processed:false. This route exists ' +
+      "to match the spec's endpoint table but cannot currently act on CKYC upload status " +
+      'changes asynchronously; upload confirmation must be polled via the CKYC search operation instead.',
+  })
   async ckycUploadStatus(@Req() req: RawBodyRequest<WebhookRequestWithRawBody>) {
-    return this.handle(VendorType.CKYC, req);
+    // Explicit, honest response rather than silently accepting traffic
+    // that the underlying adapter can never act on — see class-level
+    // note and CkycAdapter.handleCallback's own docstring (Day 2).
+    return {
+      received: true,
+      processed: false,
+      reason:
+        "CKYC has no webhook model — this endpoint is a placeholder matching the spec's API table. Poll ckyc-search instead.",
+    };
   }
-
   private async handle(vendorType: VendorType, req: RawBodyRequest<WebhookRequestWithRawBody>) {
     const rawBody = req.rawBody ?? Buffer.from(JSON.stringify(req.body));
     const headers = req.headers as Record<string, string>;

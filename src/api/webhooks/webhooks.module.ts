@@ -22,6 +22,7 @@ import { WorkflowConfigProvider } from '../../application/use-cases/initiate-kyc
 import { VendorAdapterFactory } from '../../infrastructure/vendors/vendor-adapter.factory';
 import { TimerService } from '../../application/workflow-engine/timer.service';
 import { VerificationStepRepositoryPort } from '../../application/ports/verification-step-repository.port';
+import { MetricsRegistry } from '../../infrastructure/monitoring/metrics.registry'; // IMPORT REGISTRY
 
 @Module({
   controllers: [WebhooksController],
@@ -37,6 +38,7 @@ import { VerificationStepRepositoryPort } from '../../application/ports/verifica
         vendorFactory: VendorAdapterFactory,
         timerService: TimerService,
         stepRepo: VerificationStepRepositoryPort,
+        metrics: MetricsRegistry, // INJECTED
       ) =>
         new ProcessWebhookUseCase(
           customerRepo,
@@ -47,6 +49,7 @@ import { VerificationStepRepositoryPort } from '../../application/ports/verifica
           vendorFactory,
           timerService,
           stepRepo,
+          metrics, // PASSED THROUGH
         ),
       inject: [
         CUSTOMER_REPOSITORY,
@@ -57,6 +60,7 @@ import { VerificationStepRepositoryPort } from '../../application/ports/verifica
         VENDOR_FACTORY,
         TIMER_SERVICE,
         VERIFICATION_STEP_REPOSITORY,
+        MetricsRegistry, // ADDED TO INJECT ARRAY
       ],
     },
   ],

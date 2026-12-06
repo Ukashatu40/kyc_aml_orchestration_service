@@ -7,6 +7,7 @@ services:
     name: kyc-orchestration
     runtime: docker
     plan: free
+    region: frankfurt
     healthCheckPath: /api/v1/health
     envVars:
       - key: NODE_ENV
@@ -35,9 +36,9 @@ services:
       - key: VENDOR_MODE
         value: simulated
       - key: ALLOW_SIMULATED_VENDORS
-        value: "true"
+        value: 'true'
       - key: AUTO_RETRY_INTERVAL_SECONDS
-        value: "60"
+        value: '60'
       - key: KMS_MASTER_KEY_PATH
         value: ./secrets/local-kek.key
       # The free instance has no persistent disk and restarts from a fresh image after
@@ -46,7 +47,7 @@ services:
         sync: false
       # Seeds the three demo customers once, when the database has none.
       - key: DEMO_SEED_ON_BOOT
-        value: "true"
+        value: 'true'
       # Vendor adapters run against placeholder transport clients (see README
       # Known Limitations), so these are inert placeholders, not real credentials.
       - key: DIGILOCKER_CLIENT_ID

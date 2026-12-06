@@ -1,0 +1,67 @@
+# Render Blueprint — see docs/deployment.md before using. NOT verified against a
+# live Render account: the Dockerfile it builds was tested locally, this file was not.
+services:
+  - type: web
+    name: kyc-orchestration
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: kyc-orchestration-db
+          property: connectionString
+      - key: REDIS_HOST
+        fromService:
+          type: keyvalue
+          name: kyc-orchestration-redis
+          property: host
+      - key: REDIS_PORT
+        fromService:
+          type: keyvalue
+          name: kyc-orchestration-redis
+          property: port
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 1h
+      # The demo runs against in-process simulated vendors, labelled as such in
+      # /health. ALLOW_SIMULATED_VENDORS is the explicit opt-in that production
+      # mode otherwise requires.
+      - key: VENDOR_MODE
+        value: simulated
+      - key: ALLOW_SIMULATED_VENDORS
+        value: "true"
+      - key: AUTO_RETRY_INTERVAL_SECONDS
+        value: "60"
+      - key: KMS_MASTER_KEY_PATH
+        value: ./secrets/local-kek.key
+      # Vendor adapters run against placeholder transport clients (see README
+      # Known Limitations), so these are inert placeholders, not real credentials.
+      - key: DIGILOCKER_CLIENT_ID
+        value: demo-placeholder
+      - key: DIGILOCKER_CLIENT_SECRET
+        value: demo-placeholder
+      - key: CKYC_CLIENT_CERT_PATH
+        value: ./secrets/demo-placeholder-cert.pem
+      - key: CKYC_CLIENT_KEY_PATH
+        value: ./secrets/demo-placeholder-key.pem
+      - key: SIGNIVISION_API_KEY
+        value: demo-placeholder
+      - key: SIGNIVISION_WEBHOOK_HMAC_SECRET
+        value: demo-placeholder
+      - key: GLOBALWATCH_API_KEY
+        value: demo-placeholder
+      - key: GLOBALWATCH_HMAC_SECRET
+        value: demo-placeholder
+
+  - type: keyvalue
+    name: kyc-orchestration-redis
+    plan: free
+    ipAllowList: []
+
+databases:
+  - name: kyc-orchestration-db
+    plan: free

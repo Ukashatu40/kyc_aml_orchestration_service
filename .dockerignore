@@ -1,0 +1,15 @@
+node_modules
+dist
+coverage
+.git
+.github
+.env
+.env.*
+!.env.example
+secrets
+docs
+test
+scripts
+*.pdf
+*.log
+kyc_aml_frontend

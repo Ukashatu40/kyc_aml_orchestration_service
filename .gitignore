@@ -33,3 +33,8 @@ prisma/.env
 # Misc
 *.tsbuildinfo
 .eslintcache
+
+493556D_KYC_AML_Orchestration_Service.pdf
+
+# Independent nested repo (its own git history)
+kyc_aml_frontend/

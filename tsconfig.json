@@ -25,5 +25,6 @@
       "@api/*": ["src/api/*"],
       "@config/*": ["src/config/*"]
     }
-  }
+  },
+  "exclude": ["node_modules", "dist", "kyc_aml_frontend"]
 }

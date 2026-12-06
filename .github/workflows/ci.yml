@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: kyc_admin
+          POSTGRES_PASSWORD: kyc_dev_password
+          POSTGRES_DB: kyc_orchestration
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U kyc_admin -d kyc_orchestration"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://kyc_admin:kyc_dev_password@localhost:5432/kyc_orchestration?schema=public
+      REDIS_HOST: localhost
+      REDIS_PORT: '6379'
+      JWT_SECRET: ci-only-secret-not-used-anywhere-else
+      JWT_EXPIRES_IN: 1h
+      KMS_MASTER_KEY_PATH: ./secrets/local-kek.key
+      # Placeholder vendor credentials: adapters are exercised against mocks
+      # and placeholder transport clients, never real vendor endpoints.
+      DIGILOCKER_CLIENT_ID: ci-placeholder
+      DIGILOCKER_CLIENT_SECRET: ci-placeholder
+      CKYC_CLIENT_CERT_PATH: ./secrets/ci-placeholder-cert.pem
+      CKYC_CLIENT_KEY_PATH: ./secrets/ci-placeholder-key.pem
+      SIGNIVISION_API_KEY: ci-placeholder
+      SIGNIVISION_WEBHOOK_HMAC_SECRET: ci-placeholder
+      GLOBALWATCH_API_KEY: ci-placeholder
+      GLOBALWATCH_HMAC_SECRET: ci-placeholder
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      # mermaid-cli (docs tooling only) would otherwise download a full
+      # Chromium on every CI run; nothing in this pipeline renders diagrams.
+      - name: Install dependencies
+        run: npm ci
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
+
+      - name: Generate Prisma client and apply migrations
+        run: |
+          npx prisma generate
+          npx prisma migrate deploy
+
+      # Deliberately not `npm run lint`: that script passes --fix, which
+      # would silently rewrite code in CI instead of failing on it.
+      - name: Lint
+        run: npx eslint "{src,test}/**/*.ts"
+
+      - name: Typecheck
+        run: npx tsc --noEmit -p tsconfig.json
+
+      - name: OpenAPI spec is up to date
+        # The frontend generates its client from docs/api/openapi.json; a stale
+        # committed spec would silently mislead it.
+        run: |
+          npm run docs:openapi
+          git diff --exit-code docs/api/openapi.json docs/api/openapi.yaml
+
+      - name: Build
+        run: npm run build
+
+      - name: Unit tests with coverage
+        run: npm run test:coverage
+
+      - name: Contract tests
+        run: npm run test:contract
+
+      - name: Integration tests
+        run: npm run test:integration
+
+      - name: End-to-end tests
+        run: npm run test:e2e

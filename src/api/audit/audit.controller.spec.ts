@@ -7,6 +7,7 @@ import { InMemoryVerificationStepRepository } from '../../infrastructure/persist
 function makeMockRepo(): PrismaAuditEventRepository {
   return {
     findByCustomer: jest.fn().mockResolvedValue([]),
+    findByCustomerPage: jest.fn().mockResolvedValue({ events: [], total: 0 }),
     verifyChainIntegrity: jest.fn().mockResolvedValue({ valid: true, brokenAtEventId: null }),
   } as unknown as PrismaAuditEventRepository;
 }
@@ -15,7 +16,7 @@ describe('AuditController', () => {
   it('returns the customer audit trail with an event count', async () => {
     const repo = makeMockRepo();
     const controller = new AuditController(repo, new InMemoryVerificationStepRepository());
-    const result = await controller.getCustomerAuditTrail('cust-001');
+    const result = await controller.getCustomerAuditTrail('cust-001', { page: 1, pageSize: 25 });
     expect(result.customerId).toBe('cust-001');
     expect(result.eventCount).toBe(0);
   });

@@ -1,5 +1,6 @@
 // src/api/health/health.controller.spec.ts
 import { HealthController } from './health.controller';
+import { GetSystemHealthUseCase } from '../../application/use-cases/get-system-health.use-case';
 import { it, expect, describe } from '@jest/globals';
 
 describe('HealthController', () => {
@@ -7,8 +8,8 @@ describe('HealthController', () => {
     const useCase = {
       execute: jest.fn().mockResolvedValue({ status: 'HEALTHY' }),
       executeVendorsOnly: jest.fn(),
-    };
-    const controller = new HealthController(useCase as any);
+    } as unknown as GetSystemHealthUseCase;
+    const controller = new HealthController(useCase);
     const result = await controller.health();
     expect(result.status).toBe('HEALTHY');
   });
@@ -17,8 +18,8 @@ describe('HealthController', () => {
     const useCase = {
       execute: jest.fn(),
       executeVendorsOnly: jest.fn().mockResolvedValue({ digilocker: { status: 'UP' } }),
-    };
-    const controller = new HealthController(useCase as any);
+    } as unknown as GetSystemHealthUseCase;
+    const controller = new HealthController(useCase);
     const result = await controller.vendors();
     expect(result.digilocker.status).toBe('UP');
   });

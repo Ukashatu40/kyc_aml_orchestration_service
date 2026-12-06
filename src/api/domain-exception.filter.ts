@@ -8,6 +8,29 @@ import {
   HTTP_STATUS_BY_CATEGORY,
 } from '../application/ports/internal-error';
 import { InvalidTransitionError } from '../domain/state-machine/verification-state-machine';
+import { redactSensitiveFields } from '../infrastructure/monitoring/pii-field-registry';
+
+function codeForStatus(status: number): string {
+  switch (status) {
+    case 400:
+    case 413:
+    case 415:
+    case 422:
+      return 'VALIDATION_ERROR';
+    case 401:
+      return 'AUTHENTICATION_ERROR';
+    case 403:
+      return 'AUTHORISATION_ERROR';
+    case 404:
+      return 'NOT_FOUND';
+    case 409:
+      return 'CONFLICT';
+    case 429:
+      return 'RATE_LIMITED';
+    default:
+      return 'HTTP_ERROR';
+  }
+}
 
 /**
  * Single point where every domain/application-layer error is translated
@@ -30,13 +53,37 @@ export class DomainExceptionFilter implements ExceptionFilter {
     const timestamp = new Date().toISOString();
 
     if (exception instanceof HttpException) {
+      const status = exception.getStatus();
       const body = exception.getResponse();
+      // Our own exceptions carry { error: { code, message, ... } }. Nest's built-in ones
+      // (403 from a guard, 404 for an unknown route) carry { error: 'Forbidden', message }
+      // where `error` is a plain string, which must not be spread into the envelope.
       const errorBody =
-        typeof body === 'object' && body !== null && 'error' in body
+        typeof body === 'object' &&
+        body !== null &&
+        'error' in body &&
+        typeof body.error === 'object' &&
+        body.error !== null
           ? (body as { error: Record<string, unknown> }).error
-          : { code: 'HTTP_ERROR', message: exception.message };
-      response.status(exception.getStatus()).send({
-        error: { ...errorBody, correlationId, timestamp },
+          : { code: codeForStatus(status), message: exception.message };
+      response.status(status).send({ error: { ...errorBody, correlationId, timestamp } });
+      return;
+    }
+
+    // Errors raised by Fastify itself (payload too large, malformed JSON, unsupported media type)
+    // are not HttpExceptions; without this they would be reported as a 500.
+    const fastifyStatus = (exception as { statusCode?: unknown } | null)?.statusCode;
+    if (typeof fastifyStatus === 'number' && fastifyStatus >= 400 && fastifyStatus < 500) {
+      response.status(fastifyStatus).send({
+        error: {
+          code: codeForStatus(fastifyStatus),
+          message:
+            fastifyStatus === 413
+              ? 'Request body is too large'
+              : 'The request could not be processed',
+          correlationId,
+          timestamp,
+        },
       });
       return;
     }
@@ -85,7 +132,7 @@ export class DomainExceptionFilter implements ExceptionFilter {
       return;
     }
 
-    console.error(`[UNHANDLED] correlationId=${correlationId}`, exception);
+    console.error(`[UNHANDLED] correlationId=${correlationId}`, redactSensitiveFields(exception));
     response.status(HttpStatus.INTERNAL_SERVER_ERROR).send({
       error: {
         code: 'INTERNAL_ERROR',

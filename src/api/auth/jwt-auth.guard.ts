@@ -4,6 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import { Reflector } from '@nestjs/core';
 import { JwtPayload } from './jwt-payload.interface';
 import { IS_PUBLIC_KEY } from './public.decorator';
+import { AuthenticatedRequest } from './authenticated-request.interface';
 
 /**
  * Verifies the Bearer JWT on every request per Day 5's "authenticate
@@ -28,8 +29,8 @@ export class JwtAuthGuard implements CanActivate {
     ]);
     if (isPublic) return true;
 
-    const request = context.switchToHttp().getRequest();
-    const authHeader: string | undefined = request.headers['authorization'];
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const authHeader = request.headers['authorization'];
     const token = authHeader?.startsWith('Bearer ')
       ? authHeader.slice('Bearer '.length)
       : undefined;

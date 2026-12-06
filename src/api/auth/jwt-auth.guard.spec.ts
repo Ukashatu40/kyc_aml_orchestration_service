@@ -34,7 +34,9 @@ describe('JwtAuthGuard', () => {
       fail('expected rejection');
     } catch (err) {
       expect(err).toBeInstanceOf(UnauthorizedException);
-      const response = (err as UnauthorizedException).getResponse() as any;
+      const response = (err as UnauthorizedException).getResponse() as {
+        error: { message: string };
+      };
       expect(response.error.message).toBe('Invalid or expired token'); // never leaks jwt.verify's specific error
     }
   });

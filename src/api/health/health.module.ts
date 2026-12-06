@@ -4,16 +4,16 @@ import { HealthController } from './health.controller';
 import { GetSystemHealthUseCase } from '../../application/use-cases/get-system-health.use-case';
 import { PrismaService } from '../../infrastructure/persistence/prisma.service';
 import { VendorAdapterFactory } from '../../infrastructure/vendors/vendor-adapter.factory';
-import { VENDOR_FACTORY } from '../shared.tokens';
+import { VENDOR_FACTORY, VENDOR_MODE } from '../shared.tokens';
 
 @Module({
   controllers: [HealthController],
   providers: [
     {
       provide: 'GetSystemHealthUseCase',
-      useFactory: (prisma: PrismaService, vendorFactory: VendorAdapterFactory) =>
-        new GetSystemHealthUseCase(prisma, vendorFactory),
-      inject: [PrismaService, VENDOR_FACTORY],
+      useFactory: (prisma: PrismaService, vendorFactory: VendorAdapterFactory, mode: string) =>
+        new GetSystemHealthUseCase(prisma, vendorFactory, mode),
+      inject: [PrismaService, VENDOR_FACTORY, VENDOR_MODE],
     },
   ],
 })

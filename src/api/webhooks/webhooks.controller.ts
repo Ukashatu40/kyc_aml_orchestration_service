@@ -4,12 +4,11 @@ import {
   HttpCode,
   HttpStatus,
   Inject,
-  Param,
   Post,
   RawBodyRequest,
   Req,
 } from '@nestjs/common';
-import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { FastifyRequest } from 'fastify';
 import { randomUUID } from 'crypto';
 import { ProcessWebhookUseCase } from '../../application/use-cases/process-webhook.use-case';
@@ -18,6 +17,13 @@ import { Public } from '../auth/public.decorator';
 
 interface WebhookRequestWithRawBody extends FastifyRequest {
   rawBody?: Buffer;
+}
+
+/** Shape of the JSON body vendors POST — deliberately loose (all optional) since every vendor's actual field names differ; see the requestId-resolution note below for why `requestId` is trusted from the body/headers rather than resolved server-side. */
+interface InboundWebhookBody {
+  eventId?: string;
+  event?: string;
+  requestId?: string;
 }
 
 /**
@@ -67,7 +73,7 @@ export class WebhooksController {
       "to match the spec's endpoint table but cannot currently act on CKYC upload status " +
       'changes asynchronously; upload confirmation must be polled via the CKYC search operation instead.',
   })
-  async ckycUploadStatus(@Req() req: RawBodyRequest<WebhookRequestWithRawBody>) {
+  ckycUploadStatus() {
     // Explicit, honest response rather than silently accepting traffic
     // that the underlying adapter can never act on — see class-level
     // note and CkycAdapter.handleCallback's own docstring (Day 2).
@@ -82,7 +88,7 @@ export class WebhooksController {
     const rawBody = req.rawBody ?? Buffer.from(JSON.stringify(req.body));
     const headers = req.headers as Record<string, string>;
     const signature = headers['x-signature'] ?? headers['x-hmac-signature'] ?? '';
-    const parsedBody = JSON.parse(rawBody.toString('utf-8'));
+    const parsedBody = JSON.parse(rawBody.toString('utf-8')) as InboundWebhookBody;
 
     const payload: WebhookPayload = {
       vendorType,
@@ -96,7 +102,7 @@ export class WebhooksController {
     // requestId resolution gap — see class-level note. Placeholder until
     // a VendorReferenceIndex exists; a header/query param carries it for
     // now so the wiring is demonstrable end to end.
-    const requestId = headers['x-request-id'] ?? parsedBody.requestId;
+    const requestId = headers['x-request-id'] ?? parsedBody.requestId ?? '';
 
     const result = await this.processWebhook.execute({
       vendorType,

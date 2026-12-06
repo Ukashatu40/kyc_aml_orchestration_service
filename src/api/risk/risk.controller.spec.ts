@@ -11,26 +11,28 @@ import { AuditActorType } from '../../domain/entities/audit-event.entity';
 import { JwtPayload } from '../auth/jwt-payload.interface';
 import { describe, it, expect } from '@jest/globals';
 import { CustomerNotFoundError } from '../../application/use-cases/recalculate-risk-score.use-case';
+import { RecalculateRiskRequestDto } from './dto/recalculate-risk.dto';
 
 class FakeCustomerRepository implements CustomerRepositoryPort {
   private customers = new Map<string, Customer>();
   seed(c: Customer) {
     this.customers.set(c.customerId, c);
   }
-  async save(c: Customer): Promise<void> {
+  save(c: Customer): Promise<void> {
     this.customers.set(c.customerId, c);
+    return Promise.resolve();
   }
-  async findById(id: string): Promise<Customer | null> {
-    return this.customers.get(id) ?? null;
+  findById(id: string): Promise<Customer | null> {
+    return Promise.resolve(this.customers.get(id) ?? null);
   }
-  async findByExternalId(): Promise<Customer | null> {
-    return null;
+  findByExternalId(): Promise<Customer | null> {
+    return Promise.resolve(null);
   }
-  async findByCkycKin(): Promise<Customer | null> {
-    return null;
+  findByCkycKin(): Promise<Customer | null> {
+    return Promise.resolve(null);
   }
-  async findDueForReVerification(): Promise<Customer[]> {
-    return [];
+  findDueForReVerification(): Promise<Customer[]> {
+    return Promise.resolve([]);
   }
 }
 
@@ -103,7 +105,7 @@ describe('RiskController', () => {
             pepStatus: 100,
             amlResults: 100,
           },
-        } as any,
+        } satisfies RecalculateRiskRequestDto,
         testUser,
         testCorrelationId,
       );
@@ -123,7 +125,7 @@ describe('RiskController', () => {
             { reason: 'Jurisdictional risk increase', points: 15 },
             { reason: 'Transaction anomaly detected', points: 12 },
           ],
-        } as any,
+        } satisfies RecalculateRiskRequestDto,
         testUser,
         testCorrelationId,
       );
@@ -138,7 +140,7 @@ describe('RiskController', () => {
       await expect(
         controller.recalculate(
           'cust-001',
-          { kind: 'FULL_RECALCULATION' } as any,
+          { kind: 'FULL_RECALCULATION' }, // deliberately missing `factors` (optional at the type level) — exercises the controller's own runtime handling, not DTO-level validation
           testUser,
           testCorrelationId,
         ),
@@ -160,7 +162,7 @@ describe('RiskController', () => {
               pepStatus: 0,
               amlResults: 0,
             },
-          } as any,
+          } satisfies RecalculateRiskRequestDto,
           testUser,
           testCorrelationId,
         ),

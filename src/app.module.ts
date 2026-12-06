@@ -15,6 +15,8 @@ import { DataErasureModule } from './api/data-erasure/data-erasure.module';
 import { AuditModule } from './api/audit/audit.module';
 import { HealthModule } from './api/health/health.module';
 import { MonitoringModule } from './infrastructure/monitoring/monitoring.module';
+import { CustomersModule } from './api/customers/customers.module';
+import { SimulationModule } from './api/simulation/simulation.module';
 
 @Module({
   imports: [
@@ -37,6 +39,9 @@ import { MonitoringModule } from './infrastructure/monitoring/monitoring.module'
     AuditModule,
     HealthModule,
     MonitoringModule,
+    CustomersModule,
+    // Demo-only routes exist solely when vendors are simulated.
+    ...(process.env.VENDOR_MODE === 'simulated' ? [SimulationModule] : []),
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

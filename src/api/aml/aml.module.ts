@@ -19,25 +19,26 @@ import { InMemoryStrPreparationTaskRepository } from '../../infrastructure/persi
 import { ClassifyAmlBatchUseCase } from '../../application/use-cases/classify-aml-batch.use-case';
 import { NotificationPort } from '../../application/ports/notification.port';
 import { CustomerRepositoryPort } from '../../application/ports/customer-repository.port';
-
-class InMemoryAmlMatchRepository implements AmlMatchRepositoryPort {
-  private matches = new Map<
-    string,
-    { matchId: string; customerId: string; matchedName: string; matchConfidence: number }
-  >();
-  async findMatchById(matchId: string) {
-    return this.matches.get(matchId) ?? null;
-  }
-  async saveDisposition(): Promise<void> {}
-  seed(m: { matchId: string; customerId: string; matchedName: string; matchConfidence: number }) {
-    this.matches.set(m.matchId, m);
-  }
-}
+import { StrPreparationTaskPort } from '../../application/ports/str-preparation-task.port';
+import { ListAmlMatchesUseCase } from '../../application/use-cases/list-aml-matches.use-case';
+import { PrismaAmlMatchRepository } from '../../infrastructure/persistence/prisma-aml-match.repository';
+import { PrismaService } from '../../infrastructure/persistence/prisma.service';
+import { EncryptionService } from '../../infrastructure/encryption/encryption.service';
 
 @Module({
   controllers: [AmlController],
   providers: [
-    { provide: AML_MATCH_REPOSITORY, useClass: InMemoryAmlMatchRepository },
+    {
+      provide: AML_MATCH_REPOSITORY,
+      useFactory: (prisma: PrismaService, encryption: EncryptionService) =>
+        new PrismaAmlMatchRepository(prisma, encryption),
+      inject: [PrismaService, EncryptionService],
+    },
+    {
+      provide: 'ListAmlMatchesUseCase',
+      useFactory: (amlRepo: AmlMatchRepositoryPort) => new ListAmlMatchesUseCase(amlRepo),
+      inject: [AML_MATCH_REPOSITORY],
+    },
     {
       provide: 'DisposeAmlAlertUseCase',
       useFactory: (amlRepo: AmlMatchRepositoryPort, auditTrail: AuditTrailPort) =>
@@ -46,9 +47,12 @@ class InMemoryAmlMatchRepository implements AmlMatchRepositoryPort {
     },
     {
       provide: 'TriggerAmlScreeningUseCase',
-      useFactory: (vendorFactory: VendorAdapterFactory, auditTrail: AuditTrailPort) =>
-        new TriggerAmlScreeningUseCase(vendorFactory, auditTrail),
-      inject: [VENDOR_FACTORY, AUDIT_TRAIL_PORT],
+      useFactory: (
+        vendorFactory: VendorAdapterFactory,
+        auditTrail: AuditTrailPort,
+        amlRepo: AmlMatchRepositoryPort,
+      ) => new TriggerAmlScreeningUseCase(vendorFactory, auditTrail, amlRepo),
+      inject: [VENDOR_FACTORY, AUDIT_TRAIL_PORT, AML_MATCH_REPOSITORY],
     },
     {
       provide: 'GetAmlScreeningResultUseCase',
@@ -70,7 +74,7 @@ class InMemoryAmlMatchRepository implements AmlMatchRepositoryPort {
         amlRepo: AmlMatchRepositoryPort,
         auditTrail: AuditTrailPort,
         notifications: NotificationPort,
-        strTaskPort: any,
+        strTaskPort: StrPreparationTaskPort,
       ) =>
         new ClassifyAmlBatchUseCase(customerRepo, amlRepo, auditTrail, notifications, strTaskPort),
       inject: [

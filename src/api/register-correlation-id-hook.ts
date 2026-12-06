@@ -2,6 +2,8 @@
 import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { randomUUID } from 'crypto';
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * Registers correlation ID assignment as a genuine Fastify onRequest hook
  * rather than Nest's generic NestMiddleware abstraction. Under the
@@ -22,8 +24,14 @@ export function registerCorrelationIdHook(app: NestFastifyApplication): void {
   app
     .getHttpAdapter()
     .getInstance()
-    .addHook('onRequest', (request, _reply, done) => {
-      (request as unknown as { correlationId: string }).correlationId = randomUUID();
+    .addHook('onRequest', (request, reply, done) => {
+      // Accept a caller-supplied id (the frontend BFF sends one per request) only if
+      // it is a UUID, so arbitrary client text can never reach logs or audit records.
+      const supplied = request.headers['x-request-id'];
+      const correlationId =
+        typeof supplied === 'string' && UUID_PATTERN.test(supplied) ? supplied : randomUUID();
+      (request as unknown as { correlationId: string }).correlationId = correlationId;
+      void reply.header('x-request-id', correlationId);
       done();
     });
 }

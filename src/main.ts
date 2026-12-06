@@ -1,15 +1,26 @@
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import { ValidationPipe, BadRequestException } from '@nestjs/common';
-import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import { SwaggerModule } from '@nestjs/swagger';
+import { buildOpenApiDocument } from './api/openapi';
+import { HTTP_BODY_LIMIT_BYTES } from './api/limits';
 import { AppModule } from './app.module';
 import { DomainExceptionFilter } from './api/domain-exception.filter';
 import { registerCorrelationIdHook } from './api/register-correlation-id-hook';
+import { PII_REDACT_PATHS } from './infrastructure/monitoring/pii-field-registry';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
-    new FastifyAdapter({ logger: true }),
+    new FastifyAdapter({
+      bodyLimit: HTTP_BODY_LIMIT_BYTES,
+      logger: {
+        redact: {
+          paths: [...PII_REDACT_PATHS],
+          censor: '[REDACTED]',
+        },
+      },
+    }),
   );
 
   registerCorrelationIdHook(app);
@@ -35,16 +46,10 @@ async function bootstrap(): Promise<void> {
 
   app.useGlobalFilters(new DomainExceptionFilter());
 
-  const config = new DocumentBuilder()
-    .setTitle('KYC/AML Orchestration Service')
-    .setDescription('BED-6D — Vendor-agnostic KYC/AML orchestration for QuickLend')
-    .setVersion('0.1.0')
-    .addBearerAuth()
-    .build();
-  const document = SwaggerModule.createDocument(app, config);
+  const document = buildOpenApiDocument(app);
   SwaggerModule.setup('docs', app, document);
 
-  const port = process.env.PORT ?? 3000;
+  const port = process.env.PORT ?? 4000;
   await app.listen(port, '0.0.0.0');
 }
 

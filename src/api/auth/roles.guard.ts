@@ -2,7 +2,7 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ROLES_KEY } from './roles.decorator';
-import { JwtPayload } from './jwt-payload.interface';
+import { AuthenticatedRequest } from './authenticated-request.interface';
 
 /**
  * Enforces role-based access per Day 5's "authorise (role check)"
@@ -22,8 +22,8 @@ export class RolesGuard implements CanActivate {
     ]);
     if (!requiredRoles || requiredRoles.length === 0) return true; // no @Roles() = any authenticated actor
 
-    const request = context.switchToHttp().getRequest();
-    const user: JwtPayload | undefined = request.user;
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const user = request.user;
     const hasRequiredRole = user?.roles?.some((role) => requiredRoles.includes(role));
 
     if (!hasRequiredRole) {

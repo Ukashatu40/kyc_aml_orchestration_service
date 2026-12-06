@@ -7,8 +7,9 @@ import {
   HttpStatus,
   Inject,
   Param,
+  ParseUUIDPipe,
   Post,
-  //   Query,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { InitiateKycUseCase } from '../../application/use-cases/initiate-kyc.use-case';
@@ -20,16 +21,25 @@ import { CurrentUser } from '../auth/current-user.decorator';
 import { CorrelationId } from '../correlation-id.decorator';
 import { JwtPayload } from '../auth/jwt-payload.interface';
 import { Roles } from '../auth/roles.decorator';
+import { customerScope } from '../auth/customer-scope';
 import { DocumentType } from '../../domain/value-objects/document-type.enum';
 import { EscalateKycTierUseCase } from '../../application/use-cases/escalate-kyc-tier.use-case';
+import { ResumeVerificationUseCase } from '../../application/use-cases/resume-verification.use-case';
+import { RecordManualReviewUseCase } from '../../application/use-cases/record-manual-review.use-case';
+import { KycHistoryDto } from '../response-models';
+import { ManualReviewRequestDto, ManualReviewResponseDto } from './dto/manual-review.dto';
 import {
   EscalateTierResponseDto,
   InitiateKycResponseDto,
   KycStatusResponseDto,
   UploadDocumentResponseDto,
+  ResumeVerificationResponseDto,
 } from './dto/kyc-response.dto';
 import { UploadDocumentRequestDto } from './dto/upload-document.dto';
 import { EscalateTierRequestDto } from './dto/escalate-tier.dto';
+import { KycRequestPageDto, ListKycRequestsQueryDto } from './dto/list-requests.dto';
+import { REQUEST_QUERY } from '../../infrastructure/persistence/tokens';
+import { RequestQueryPort } from '../../application/ports/request-query.port';
 
 /**
  * Thin per the same discipline as RiskController: every method is
@@ -48,7 +58,23 @@ export class KycController {
     @Inject('GetKycStatusUseCase') private readonly getStatus: GetKycStatusUseCase,
     @Inject('GetKycHistoryUseCase') private readonly getHistory: GetKycHistoryUseCase,
     @Inject('EscalateKycTierUseCase') private readonly escalateTier: EscalateKycTierUseCase,
+    @Inject(REQUEST_QUERY) private readonly requests: RequestQueryPort,
+    @Inject('RecordManualReviewUseCase') private readonly manualReview: RecordManualReviewUseCase,
+    @Inject(ResumeVerificationUseCase)
+    private readonly resumeVerification: ResumeVerificationUseCase,
   ) {}
+
+  @Get('requests')
+  @Roles('ops_admin', 'compliance_officer', 'system', 'customer')
+  @ApiOperation({
+    summary:
+      'List verification requests, filterable by status, tier and customer. Customer tokens see only their own.',
+  })
+  @ApiResponse({ status: 200, type: KycRequestPageDto })
+  listRequests(@Query() query: ListKycRequestsQueryDto, @CurrentUser() user: JwtPayload) {
+    const scope = customerScope(user);
+    return this.requests.listRequests(scope ? { ...query, customerId: scope } : query);
+  }
 
   @Post('initiate')
   @Roles('ops_admin', 'system')
@@ -75,18 +101,21 @@ export class KycController {
   @ApiOperation({ summary: 'Check current verification status and progress' })
   @ApiParam({ name: 'requestId' })
   @ApiResponse({ status: 200, type: KycStatusResponseDto })
-  async status(@Param('requestId') requestId: string) {
-    return this.getStatus.execute(requestId);
+  async status(
+    @Param('requestId', ParseUUIDPipe) requestId: string,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.getStatus.execute(requestId, customerScope(user));
   }
 
   @Post(':requestId/documents')
   @Roles('ops_admin', 'system', 'customer')
   @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Upload identity document (multipart)' })
+  @ApiOperation({ summary: 'Upload an identity document (JSON body, file as base64)' })
   @ApiParam({ name: 'requestId' })
   @ApiResponse({ status: 201, type: UploadDocumentResponseDto })
   async uploadDoc(
-    @Param('requestId') requestId: string,
+    @Param('requestId', ParseUUIDPipe) requestId: string,
     @Body() body: UploadDocumentRequestDto,
     @CurrentUser() user: JwtPayload,
     @CorrelationId() correlationId: string,
@@ -102,6 +131,7 @@ export class KycController {
       customerId: body.customerId,
       documentType: body.documentType,
       fileBytes: Buffer.from(body.fileBase64, 'base64'),
+      scopeToCustomerId: customerScope(user),
       actorId: user.sub,
       actorType: user.actorType,
       correlationId,
@@ -112,7 +142,8 @@ export class KycController {
   @Roles('ops_admin', 'compliance_officer', 'system')
   @ApiOperation({ summary: 'Complete verification history for a customer' })
   @ApiParam({ name: 'customerId' })
-  async history(@Param('customerId') customerId: string) {
+  @ApiResponse({ status: 200, type: KycHistoryDto })
+  async history(@Param('customerId', ParseUUIDPipe) customerId: string) {
     return this.getHistory.execute(customerId);
   }
 
@@ -123,7 +154,7 @@ export class KycController {
   @ApiParam({ name: 'requestId' })
   @ApiResponse({ status: 200, type: EscalateTierResponseDto })
   async escalate(
-    @Param('requestId') requestId: string,
+    @Param('requestId', ParseUUIDPipe) requestId: string,
     @Body() body: EscalateTierRequestDto,
     @CurrentUser() user: JwtPayload,
     @CorrelationId() correlationId: string,
@@ -132,6 +163,55 @@ export class KycController {
       requestId,
       targetTier: body.targetTier,
       reason: body.reason,
+      actorId: user.sub,
+      actorType: user.actorType,
+      correlationId,
+    });
+  }
+
+  @Post(':requestId/manual-review')
+  @Roles('compliance_officer')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Compliance officer decision on a request awaiting manual review (approve or reject, with justification)',
+  })
+  @ApiParam({ name: 'requestId' })
+  @ApiResponse({ status: 200, type: ManualReviewResponseDto })
+  @ApiResponse({ status: 409, description: 'The request is not awaiting manual review' })
+  async recordManualReview(
+    @Param('requestId', ParseUUIDPipe) requestId: string,
+    @Body() body: ManualReviewRequestDto,
+    @CurrentUser() user: JwtPayload,
+    @CorrelationId() correlationId: string,
+  ) {
+    return this.manualReview.execute({
+      requestId,
+      decision: body.decision,
+      justification: body.justification,
+      actorId: user.sub,
+      actorType: user.actorType,
+      correlationId,
+    });
+  }
+
+  @Post(':requestId/retry')
+  @Roles('ops_admin', 'compliance_officer', 'system')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Retry a request that is waiting on a vendor outage (or whose verification never started)',
+  })
+  @ApiParam({ name: 'requestId' })
+  @ApiResponse({ status: 200, type: ResumeVerificationResponseDto })
+  @ApiResponse({ status: 409, description: 'The request is not waiting to be retried' })
+  async retry(
+    @Param('requestId', ParseUUIDPipe) requestId: string,
+    @CurrentUser() user: JwtPayload,
+    @CorrelationId() correlationId: string,
+  ) {
+    return this.resumeVerification.execute({
+      requestId,
       actorId: user.sub,
       actorType: user.actorType,
       correlationId,

@@ -9,13 +9,23 @@ import { UploadKycDocumentUseCase } from '../../application/use-cases/upload-kyc
 import { GetKycStatusUseCase } from '../../application/use-cases/get-kyc-status.use-case';
 import { GetKycHistoryUseCase } from '../../application/use-cases/get-kyc-history.use-case';
 import { EscalateKycTierUseCase } from '../../application/use-cases/escalate-kyc-tier.use-case';
+import { ConfigService } from '@nestjs/config';
+import { AmlModule } from '../aml/aml.module';
+import { AmlMatchRepositoryPort } from '../../application/use-cases/dispose-aml-alert.use-case';
+import { VerificationRunner } from '../../application/workflow-engine/verification-runner';
+import { ResumeVerificationUseCase } from '../../application/use-cases/resume-verification.use-case';
+import { VerificationAutoRetryService } from './verification-auto-retry.service';
+import { CustomerIdentityPort } from '../../application/ports/customer-identity.port';
+import { RequestQueryPort } from '../../application/ports/request-query.port';
+import { CUSTOMER_IDENTITY, REQUEST_QUERY } from '../../infrastructure/persistence/tokens';
+import { RecordManualReviewUseCase } from '../../application/use-cases/record-manual-review.use-case';
+import { NotificationPort } from '../../application/ports/notification.port';
 import { DocumentStorageService } from '../../infrastructure/storage/document-storage.service';
 import { TimerService } from '../../application/workflow-engine/timer.service';
 import { VendorAdapterFactory } from '../../infrastructure/vendors/vendor-adapter.factory';
-import { InMemoryNotification } from '../../infrastructure/notification/in-memory-notification';
-import { InMemoryTimerRepository } from '../../infrastructure/persistence/in-memory-timer-repository';
 import { InMemoryObjectStore } from '../../infrastructure/storage/in-memory-object-store';
 import {
+  AML_MATCH_REPOSITORY,
   NOTIFICATION_PORT,
   TIMER_SERVICE,
   VENDOR_FACTORY,
@@ -48,17 +58,59 @@ import { MetricsRegistry } from '../../infrastructure/monitoring/metrics.registr
  * production deployment needs all three swapped before going live.
  */
 @Module({
+  imports: [AmlModule],
   controllers: [KycController],
   providers: [
+    {
+      provide: VerificationRunner,
+      useFactory: (
+        customerRepo: CustomerRepositoryPort,
+        requestRepo: VerificationRequestRepositoryPort,
+        auditTrail: AuditTrailPort,
+        notifications: NotificationPort,
+        vendorFactory: VendorAdapterFactory,
+        timerService: TimerService,
+        stepRepo: VerificationStepRepositoryPort,
+        identityReader: CustomerIdentityPort,
+        metrics: MetricsRegistry,
+        amlRepo: AmlMatchRepositoryPort,
+      ) =>
+        new VerificationRunner(
+          customerRepo,
+          requestRepo,
+          auditTrail,
+          notifications,
+          vendorFactory,
+          timerService,
+          stepRepo,
+          identityReader,
+          metrics,
+          amlRepo,
+        ),
+      inject: [
+        CUSTOMER_REPOSITORY,
+        VERIFICATION_REQUEST_REPOSITORY,
+        AUDIT_TRAIL_PORT,
+        NOTIFICATION_PORT,
+        VENDOR_FACTORY,
+        TIMER_SERVICE,
+        VERIFICATION_STEP_REPOSITORY,
+        CUSTOMER_IDENTITY,
+        MetricsRegistry,
+        AML_MATCH_REPOSITORY,
+      ],
+    },
     {
       provide: 'InitiateKycUseCase',
       useFactory: (
         customerRepo: CustomerRepositoryPort,
         requestRepo: VerificationRequestRepositoryPort,
         auditTrail: AuditTrailPort,
-        notifications: InMemoryNotification,
+        notifications: NotificationPort,
         configProvider: WorkflowConfigProvider,
-        metrics: MetricsRegistry, //  INJECTED
+        metrics: MetricsRegistry,
+        identityReader: CustomerIdentityPort,
+        runner: VerificationRunner,
       ) =>
         new InitiateKycUseCase(
           customerRepo,
@@ -66,8 +118,10 @@ import { MetricsRegistry } from '../../infrastructure/monitoring/metrics.registr
           auditTrail,
           notifications,
           configProvider,
-          undefined, // Retain fallback for tierSelector positioning if it is skipped
-          metrics, //  PASSED THROUGH
+          undefined, // default India TierSelector
+          metrics,
+          identityReader,
+          runner,
         ),
       inject: [
         CUSTOMER_REPOSITORY,
@@ -75,7 +129,9 @@ import { MetricsRegistry } from '../../infrastructure/monitoring/metrics.registr
         AUDIT_TRAIL_PORT,
         NOTIFICATION_PORT,
         WORKFLOW_CONFIG_PROVIDER,
-        MetricsRegistry, //  ADDED TO INJECT
+        MetricsRegistry,
+        CUSTOMER_IDENTITY,
+        VerificationRunner,
       ],
     },
     {
@@ -86,12 +142,8 @@ import { MetricsRegistry } from '../../infrastructure/monitoring/metrics.registr
         documentRepo: DocumentRepositoryPort,
         encryptionService: EncryptionService,
         auditTrail: AuditTrailPort,
-        notifications: InMemoryNotification,
         configProvider: WorkflowConfigProvider,
-        vendorFactory: VendorAdapterFactory,
-        timerService: TimerService,
-        stepRepo: VerificationStepRepositoryPort,
-        metrics: MetricsRegistry, //  INJECTED
+        runner: VerificationRunner,
       ) => {
         const storage = new DocumentStorageService(
           encryptionService,
@@ -104,13 +156,8 @@ import { MetricsRegistry } from '../../infrastructure/monitoring/metrics.registr
           requestRepo,
           documentRepo,
           storage,
-          auditTrail,
-          notifications,
           configProvider,
-          vendorFactory,
-          timerService,
-          stepRepo,
-          metrics, //  PASSED THROUGH
+          runner,
         );
       },
       inject: [
@@ -119,23 +166,53 @@ import { MetricsRegistry } from '../../infrastructure/monitoring/metrics.registr
         DOCUMENT_REPOSITORY,
         EncryptionService,
         AUDIT_TRAIL_PORT,
-        NOTIFICATION_PORT,
         WORKFLOW_CONFIG_PROVIDER,
-        VENDOR_FACTORY,
-        TIMER_SERVICE,
-        VERIFICATION_STEP_REPOSITORY,
-        MetricsRegistry, //  ADDED TO INJECT
+        VerificationRunner,
       ],
     },
     {
+      provide: ResumeVerificationUseCase,
+      useFactory: (
+        requestRepo: VerificationRequestRepositoryPort,
+        customerRepo: CustomerRepositoryPort,
+        configProvider: WorkflowConfigProvider,
+        runner: VerificationRunner,
+      ) => new ResumeVerificationUseCase(requestRepo, customerRepo, configProvider, runner),
+      inject: [
+        VERIFICATION_REQUEST_REPOSITORY,
+        CUSTOMER_REPOSITORY,
+        WORKFLOW_CONFIG_PROVIDER,
+        VerificationRunner,
+      ],
+    },
+    {
+      provide: VerificationAutoRetryService,
+      useFactory: (
+        config: ConfigService,
+        requests: RequestQueryPort,
+        resume: ResumeVerificationUseCase,
+      ) =>
+        new VerificationAutoRetryService(
+          Number(config.get('AUTO_RETRY_INTERVAL_SECONDS') ?? 0),
+          requests,
+          resume,
+        ),
+      inject: [ConfigService, REQUEST_QUERY, ResumeVerificationUseCase],
+    },
+    {
       provide: 'GetKycStatusUseCase',
-      useFactory: (requestRepo: VerificationRequestRepositoryPort) =>
-        new GetKycStatusUseCase(requestRepo),
-      inject: [VERIFICATION_REQUEST_REPOSITORY],
+      useFactory: (
+        requestRepo: VerificationRequestRepositoryPort,
+        workflowConfigProvider: WorkflowConfigProvider,
+        documentRepo: DocumentRepositoryPort,
+      ) => new GetKycStatusUseCase(requestRepo, workflowConfigProvider, documentRepo),
+      inject: [VERIFICATION_REQUEST_REPOSITORY, WORKFLOW_CONFIG_PROVIDER, DOCUMENT_REPOSITORY],
     },
     {
       provide: 'GetKycHistoryUseCase',
-      useFactory: (auditRepo: any) => new GetKycHistoryUseCase(auditRepo),
+      useFactory: (auditRepo: {
+        findByCustomer: (customerId: string, filters?: object) => Promise<unknown[]>;
+      }) => new GetKycHistoryUseCase(auditRepo),
       inject: [AUDIT_TRAIL_PORT],
     },
     {
@@ -146,6 +223,21 @@ import { MetricsRegistry } from '../../infrastructure/monitoring/metrics.registr
         auditTrail: AuditTrailPort,
       ) => new EscalateKycTierUseCase(requestRepo, customerRepo, auditTrail),
       inject: [VERIFICATION_REQUEST_REPOSITORY, CUSTOMER_REPOSITORY, AUDIT_TRAIL_PORT],
+    },
+    {
+      provide: 'RecordManualReviewUseCase',
+      useFactory: (
+        requestRepo: VerificationRequestRepositoryPort,
+        customerRepo: CustomerRepositoryPort,
+        auditTrail: AuditTrailPort,
+        notifications: NotificationPort,
+      ) => new RecordManualReviewUseCase(requestRepo, customerRepo, auditTrail, notifications),
+      inject: [
+        VERIFICATION_REQUEST_REPOSITORY,
+        CUSTOMER_REPOSITORY,
+        AUDIT_TRAIL_PORT,
+        NOTIFICATION_PORT,
+      ],
     },
   ],
 })

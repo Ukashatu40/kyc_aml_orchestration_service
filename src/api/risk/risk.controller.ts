@@ -1,5 +1,15 @@
 // src/api/risk/risk.controller.ts
-import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { RecalculateRiskScoreUseCase } from '../../application/use-cases/recalculate-risk-score.use-case';
 import { GetRiskScoreUseCase } from '../../application/use-cases/get-risk-score.use-case';
@@ -37,7 +47,7 @@ export class RiskController {
   @ApiParam({ name: 'customerId' })
   @ApiResponse({ status: 200, type: RiskScoreResponseDto })
   @ApiResponse({ status: 404, description: 'Customer not found' })
-  async getScore(@Param('customerId') customerId: string) {
+  async getScore(@Param('customerId', ParseUUIDPipe) customerId: string) {
     const useCase = new GetRiskScoreUseCase(this.customerRepository);
     return useCase.execute(customerId);
   }
@@ -51,7 +61,7 @@ export class RiskController {
   @ApiResponse({ status: 400, description: 'Missing factors/deltas for the given kind' })
   @ApiResponse({ status: 404, description: 'Customer not found' })
   async recalculate(
-    @Param('customerId') customerId: string,
+    @Param('customerId', ParseUUIDPipe) customerId: string,
     @Body() body: RecalculateRiskRequestDto,
     @CurrentUser() user: JwtPayload,
     @CorrelationId() correlationId: string,

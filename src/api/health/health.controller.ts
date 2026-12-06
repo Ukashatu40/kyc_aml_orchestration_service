@@ -1,6 +1,7 @@
 // src/api/health/health.controller.ts
 import { Controller, Get, Inject } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiExtraModels, ApiOperation, ApiResponse, ApiTags, getSchemaPath } from '@nestjs/swagger';
+import { HealthReportDto, VendorHealthDto } from '../response-models';
 import { GetSystemHealthUseCase } from '../../application/use-cases/get-system-health.use-case';
 import { Public } from '../auth/public.decorator';
 
@@ -10,6 +11,7 @@ import { Public } from '../auth/public.decorator';
  * load balancers and monitoring systems)."
  */
 @ApiTags('health')
+@ApiExtraModels(VendorHealthDto)
 @Controller('api/v1/health')
 export class HealthController {
   constructor(
@@ -19,7 +21,7 @@ export class HealthController {
   @Get()
   @Public()
   @ApiOperation({ summary: 'System health with vendor circuit-breaker states' })
-  @ApiResponse({ status: 200 })
+  @ApiResponse({ status: 200, type: HealthReportDto })
   async health() {
     return this.getSystemHealth.execute();
   }
@@ -27,7 +29,10 @@ export class HealthController {
   @Get('vendors')
   @Public()
   @ApiOperation({ summary: 'Detailed health status per vendor adapter' })
-  @ApiResponse({ status: 200 })
+  @ApiResponse({
+    status: 200,
+    schema: { type: 'object', additionalProperties: { $ref: getSchemaPath(VendorHealthDto) } },
+  })
   async vendors() {
     return this.getSystemHealth.executeVendorsOnly();
   }

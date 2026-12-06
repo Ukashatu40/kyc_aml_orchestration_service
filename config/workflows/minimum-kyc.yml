@@ -11,6 +11,7 @@ requiredDocuments:
 steps:
   - stepName: aadhaar-otp-fetch
     vendorType: DIGILOCKER
+    documentTypes: [AADHAAR]
     order: 1
     parallelGroup: null
     guardExpression: null

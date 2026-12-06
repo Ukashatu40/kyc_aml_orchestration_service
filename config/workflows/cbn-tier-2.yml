@@ -1,0 +1,41 @@
+tier: CBN_TIER_2
+description: >
+  Nigeria — CBN Tiered KYC Tier 2. BVN + NIN both linked (mandatory since
+  CBN's December 2023 circular). Illustrative limits: NGN 200,000 daily
+  transaction / NGN 500,000 balance cap — CBN-revisable, not enforced by
+  this workflow.
+targetCompletionMinutes: 30
+approvalAuthority: AUTOMATED_WITH_EXCEPTION_QUEUE
+requiredDocuments: []
+steps:
+  - stepName: bvn-verify
+    vendorType: BVN
+    order: 1
+    parallelGroup: identity
+    guardExpression: null
+    timeoutSeconds: 30
+  - stepName: nin-verify
+    vendorType: NIN
+    order: 2
+    parallelGroup: identity
+    guardExpression: null
+    timeoutSeconds: 30
+  - stepName: full-aml-screen
+    vendorType: AML_SCREENING
+    order: 3
+    parallelGroup: null
+    guardExpression: null
+    timeoutSeconds: 30
+    retryPolicy:
+      maxRetries: 2
+      initialDelayMs: 2000
+      backoffMultiplier: 2
+      maxDelayMs: 10000
+# Vestigial India-specific field — see cbn-tier-1.yml's comment.
+ckycUpload:
+  timing: NOT_APPLICABLE
+  deadlineDays: 0
+reVerification:
+  frequency: BIENNIAL
+documentRetentionYears: 5
+ongoingMonitoring: TRANSACTION_PATTERN_ONLY

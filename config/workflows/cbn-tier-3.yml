@@ -1,0 +1,59 @@
+tier: CBN_TIER_3
+description: >
+  Nigeria — CBN Tiered KYC Tier 3. BVN + NIN + verified address + full CDD.
+  Illustrative limits: NGN 1,000,000 daily transaction / NGN 5,000,000
+  cumulative balance — CBN-revisable, not enforced by this workflow.
+  Mandatory for PEPs regardless of document completeness, mirroring
+  India's EDD-for-PEP rule.
+targetCompletionMinutes: 2880 # 48 hours
+approvalAuthority: MANDATORY_COMPLIANCE_REVIEW
+requiredDocuments:
+  - documentType: ADDRESS_PROOF
+    mandatory: true
+steps:
+  - stepName: bvn-verify
+    vendorType: BVN
+    order: 1
+    parallelGroup: identity
+    guardExpression: null
+    timeoutSeconds: 30
+  - stepName: nin-verify
+    vendorType: NIN
+    order: 2
+    parallelGroup: identity
+    guardExpression: null
+    timeoutSeconds: 30
+  - stepName: video-kyc-session
+    vendorType: VIDEO_KYC
+    order: 3
+    parallelGroup: null
+    guardExpression: null
+    timeoutSeconds: 259200 # 72h — async vendor callback
+    isAsync: true
+  - stepName: full-aml-screen-adverse-media
+    vendorType: AML_SCREENING
+    order: 4
+    parallelGroup: null
+    guardExpression: null
+    timeoutSeconds: 30
+  - stepName: ongoing-monitoring-register
+    vendorType: AML_SCREENING
+    order: 5
+    parallelGroup: null
+    guardExpression: null
+    timeoutSeconds: 30
+  - stepName: compliance-officer-review
+    vendorType: null
+    order: 6
+    parallelGroup: null
+    guardExpression: null
+    timeoutSeconds: null
+    isManualStep: true
+# Vestigial India-specific field — see cbn-tier-1.yml's comment.
+ckycUpload:
+  timing: NOT_APPLICABLE
+  deadlineDays: 0
+reVerification:
+  frequency: QUARTERLY_PLUS_TRIGGER_BASED
+documentRetentionYears: 5
+ongoingMonitoring: FULL

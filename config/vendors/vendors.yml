@@ -55,3 +55,30 @@ vendors:
       webhookHmacSecret: GLOBALWATCH_HMAC_SECRET
     settings:
       fuzzyMatchThreshold: 80
+
+  # Nigeria — NIBSS BVN and NIMC NIN, the identity-check building blocks of
+  # CBN's Tiered KYC framework. Both are simple, fast REST lookups (same
+  # circuit-breaker profile as Digilocker); no credentials are modelled
+  # here since BvnAdapter/NinAdapter take no config object today (the
+  # eventual real HTTP client, not yet built, is where an API key would
+  # actually be consumed — same placeholder-client status as every other
+  # vendor in this file).
+  - vendorType: BVN
+    enabled: true
+    circuitBreaker:
+      failureThresholdPercent: 50
+      rollingWindowMs: 60000
+      minimumRequestsInWindow: 5
+      openStateTimeoutMs: 30000
+    credentialsEnvVars: {}
+    settings: {}
+
+  - vendorType: NIN
+    enabled: true
+    circuitBreaker:
+      failureThresholdPercent: 50
+      rollingWindowMs: 60000
+      minimumRequestsInWindow: 5
+      openStateTimeoutMs: 30000
+    credentialsEnvVars: {}
+    settings: {}

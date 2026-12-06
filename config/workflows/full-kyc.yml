@@ -27,6 +27,7 @@ steps:
 
   - stepName: digilocker-fetch
     vendorType: DIGILOCKER
+    documentTypes: [PAN, AADHAAR, ADDRESS_PROOF]
     order: 2
     parallelGroup: docs
     guardExpression: '!ckycRecordFound'

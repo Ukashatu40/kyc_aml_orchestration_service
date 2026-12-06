@@ -1,0 +1,42 @@
+tier: CBN_TIER_1
+description: >
+  Nigeria — CBN Tiered KYC Tier 1. BVN or NIN linked (per CBN circular
+  FPR/DIR/CIR/01/001, 2013, as amended). Illustrative limits: NGN 30,000
+  daily transaction / NGN 300,000 balance cap — CBN-revisable, not enforced
+  by this workflow (transaction-limit enforcement is out of scope here).
+targetCompletionMinutes: 5
+approvalAuthority: AUTOMATED
+requiredDocuments: []
+steps:
+  - stepName: bvn-verify
+    vendorType: BVN
+    order: 1
+    parallelGroup: null
+    guardExpression: null
+    timeoutSeconds: 30
+    retryPolicy:
+      maxRetries: 3
+      initialDelayMs: 1000
+      backoffMultiplier: 2
+      maxDelayMs: 8000
+  - stepName: basic-name-screen
+    vendorType: AML_SCREENING
+    order: 2
+    parallelGroup: null
+    guardExpression: null
+    timeoutSeconds: 30
+# No CKYC-equivalent central KYC registry exists in Nigeria in this
+# project's scope — this block is vestigial (India-specific), inert in
+# code (nothing reads it), kept only to satisfy the shared
+# WorkflowConfigYaml schema across both jurisdictions.
+ckycUpload:
+  timing: NOT_APPLICABLE
+  deadlineDays: 0
+reVerification:
+  frequency: ANNUAL
+# Nigeria's Money Laundering (Prevention and Prohibition) Act 2022 sets a
+# flat 5-year record retention from the last transaction/relationship end
+# for all reporting entities — not tiered like India's RBI-derived 5/5/10
+# split, per legal-hold-evaluator.ts's NIGERIA_AML_ACT hold.
+documentRetentionYears: 5
+ongoingMonitoring: false

@@ -40,7 +40,10 @@ import { PrismaEncryptionKeyMetadataRepository } from './prisma-encryption-key-m
     {
       provide: KMS_PORT,
       useFactory: (config: ConfigService) =>
-        new LocalFileKms(config.get<string>('KMS_MASTER_KEY_PATH')!),
+        new LocalFileKms(
+          config.get<string>('KMS_MASTER_KEY_PATH')!,
+          config.get<string>('KMS_KEYSTORE_JSON') ?? process.env.KMS_KEYSTORE_JSON,
+        ),
       inject: [ConfigService],
     },
     {

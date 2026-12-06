@@ -24,8 +24,35 @@ export class LocalFileKms implements KmsPort {
   private readonly keksByVersion = new Map<string, Buffer>();
   private currentVersion: string;
 
-  constructor(private readonly keyStorePath: string) {
+  /**
+   * `seedKeystoreJson` (from KMS_KEYSTORE_JSON) lets a host without a persistent disk keep the
+   * same keys across restarts: when the keystore file is absent it is written from this value
+   * first, instead of being generated. Without it, a free-tier container that restarts from a
+   * fresh image would mint new keys and every record sealed earlier would become unreadable.
+   */
+  constructor(
+    private readonly keyStorePath: string,
+    seedKeystoreJson?: string,
+  ) {
+    if (seedKeystoreJson && !existsSync(keyStorePath)) {
+      this.writeSeed(seedKeystoreJson);
+    }
     this.currentVersion = this.loadOrCreateKeyStore();
+  }
+
+  private writeSeed(json: string): void {
+    let parsed: { currentVersion?: unknown; keks?: unknown };
+    try {
+      parsed = JSON.parse(json) as { currentVersion?: unknown; keks?: unknown };
+    } catch {
+      throw new Error('KMS_KEYSTORE_JSON is set but is not valid JSON');
+    }
+    if (typeof parsed.currentVersion !== 'string' || !Array.isArray(parsed.keks)) {
+      throw new Error('KMS_KEYSTORE_JSON must have "currentVersion" and a "keks" array');
+    }
+    const dir = dirname(this.keyStorePath);
+    if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+    writeFileSync(this.keyStorePath, json, { mode: 0o600 });
   }
 
   wrapDek(plaintextDek: Buffer): Promise<WrappedKey> {

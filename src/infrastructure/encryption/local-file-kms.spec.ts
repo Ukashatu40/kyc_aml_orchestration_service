@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'fs';
+import { mkdtempSync, readFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { randomBytes } from 'crypto';
@@ -22,5 +22,19 @@ describe('LocalFileKms keystore persistence', () => {
     );
 
     expect(reopened.equals(dek)).toBe(true);
+  });
+
+  it('restores the keystore from KMS_KEYSTORE_JSON when the file is gone, as on a fresh container', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'kms-'));
+    const first = join(dir, 'first.key');
+    const dek = randomBytes(32);
+    const wrapped = await new LocalFileKms(first).wrapDek(dek);
+    const keystoreJson = readFileSync(first, 'utf-8');
+
+    // A new container: no keystore file on disk, only the secret.
+    const fresh = new LocalFileKms(join(dir, 'fresh', 'kek.key'), keystoreJson);
+    const opened = await fresh.unwrapDek(wrapped.encryptedDek, wrapped.kekVersion);
+
+    expect(opened.equals(dek)).toBe(true);
   });
 });

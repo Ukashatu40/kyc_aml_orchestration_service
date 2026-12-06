@@ -15,6 +15,14 @@ enum KycTier {
   MINIMUM
   FULL
   EDD
+  CBN_TIER_1
+  CBN_TIER_2
+  CBN_TIER_3
+}
+
+enum Jurisdiction {
+  INDIA
+  NIGERIA
 }
 
 enum KycStatus {
@@ -37,6 +45,8 @@ enum VendorType {
   CKYC
   VIDEO_KYC
   AML_SCREENING
+  BVN
+  NIN
 }
 
 enum StepStatus {
@@ -105,7 +115,10 @@ model Customer {
   externalId          String    @unique @map("external_id")
   fullNameEncrypted    Bytes     @map("full_name_encrypted")
   dateOfBirthEncrypted Bytes     @map("date_of_birth_encrypted")
-  kycTier             KycTier   @map("kyc_tier")
+  // JSON envelope of identity attributes vendors need (bvn, nin, panNumber, nationality, address). Decrypted only at the vendor boundary.
+  identityAttributesEncrypted Bytes? @map("identity_attributes_encrypted")
+  kycTier             KycTier      @map("kyc_tier")
+  jurisdiction        Jurisdiction @default(INDIA) @map("jurisdiction")
   kycStatus           KycStatus @map("kyc_status")
   riskScore           Int       @map("risk_score")
   riskFactors         Json      @map("risk_factors")
@@ -248,6 +261,7 @@ model AmlMatchDetail {
   riskScore                         Int                 @map("risk_score")
   disposition                       ScreeningDisposition
   dispositionBy                     String?             @map("disposition_by")
+  dispositionAt                     DateTime?           @map("disposition_at")
   dispositionJustificationEncrypted Bytes?              @map("disposition_justification_encrypted")
   createdAt                         DateTime            @default(now()) @map("created_at")
 
@@ -257,6 +271,7 @@ model AmlMatchDetail {
   // plaintext length isn't visible to Postgres. See AmlDispositionService
   // (Day 5) for the enforced minimum.
 
+  @@index([disposition, createdAt(sort: Desc)], name: "idx_aml_match_disposition_created")
   @@map("aml_match_details")
 }
 

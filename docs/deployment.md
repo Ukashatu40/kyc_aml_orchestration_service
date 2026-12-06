@@ -7,7 +7,7 @@
 | `Dockerfile` builds and the container boots, applies migrations and serves `/api/v1/health` | Verified locally |
 | `docker-compose.yml` (Postgres + Redis for local development) | Verified locally |
 | `.github/workflows/ci.yml` | YAML validated, every step's command run locally; **not yet run on GitHub** |
-| `render.yaml` Blueprint | **Not verified** against a live Render account |
+| `render.yaml` Blueprint | Image, seed-on-boot and keystore restore verified locally; **not yet run on a live Render account** |
 
 ## Configuration
 
@@ -36,20 +36,30 @@ docker run --rm -p 3000:3000 \
   kyc-orchestration
 ```
 
-## Hosted demo (Render)
+## Hosted demo (free): Render + Neon + Vercel
 
-1. Push the repository to GitHub, then in Render choose **New → Blueprint** and select it; `render.yaml` provisions the web service, a Postgres database and a Redis-compatible key-value store.
-2. After the first deploy, open `https://<your-service>.onrender.com/docs` for Swagger UI.
-3. The API has no login endpoint (authentication belongs to the lending platform in front of it). To call protected endpoints, mint a token and seed demo customers from a shell with the service's environment:
+| Piece | Host (free plan) | Why |
+|---|---|---|
+| API (this repo) | Render web service, Docker, via `render.yaml` | Runs the same image as `docker run` above |
+| Redis | Render Key Value (in the Blueprint) | Webhook dedup only; losing it on restart is harmless |
+| Postgres | Neon | Render's free Postgres is deleted 30 days after creation; Neon's free plan does not expire |
+| Compliance console | Vercel (Hobby) | Native Next.js host; does not sleep |
+
+1. **Secrets.** Generate three values locally and keep them out of git:
    ```bash
-   npm run demo -- seed
-   npm run demo -- token compliance_officer
+   openssl rand -base64 48          # JWT_SECRET (also the console's DEMO_JWT_SECRET)
+   openssl rand -base64 32          # the console's SESSION_SECRET
+   npm run demo -- keystore         # KMS_KEYSTORE_JSON (one line of JSON)
    ```
-   then use it as a Bearer token in Swagger UI or the Postman collection (`docs/postman/`).
+2. **Database.** Create a Neon project and copy its *direct* connection string (the host without `-pooler`); it includes `sslmode=require`.
+3. **API.** In Render choose **New → Blueprint**, pick this repository and paste `DATABASE_URL`, `JWT_SECRET` and `KMS_KEYSTORE_JSON` when asked. The first boot applies migrations and, because `DEMO_SEED_ON_BOOT=true`, seeds the three demo customers. Check `https://<service>.onrender.com/api/v1/health` and `/docs`.
+4. **Console.** Deploy `kyc_aml_frontend` to Vercel with `BACKEND_URL=https://<service>.onrender.com`, `DEMO_MODE=true`, `DEMO_JWT_SECRET` (= `JWT_SECRET`) and `SESSION_SECRET`.
+
+`KMS_KEYSTORE_JSON` matters on a free instance: it has no persistent disk and starts from a fresh image after idling. Without the secret each start would generate new keys, and every customer identity and document sealed earlier would become unreadable. With it, the same keys are restored on every start. To mint a token for Swagger UI or Postman, run `npm run demo -- token compliance_officer` locally with the same `JWT_SECRET`.
 
 ### Limitations of the free-tier demo
 
-- **The KMS keystore is not persistent.** `LocalFileKms` is a simulation that keeps its key encryption keys in a file inside the container. On a platform without a persistent disk, a redeploy or restart generates new keys and **documents encrypted earlier become permanently undecryptable**. That is acceptable for a throwaway demo and unacceptable anywhere real. Production use means implementing `KmsPort` against a managed KMS (AWS KMS, GCP KMS or Vault), which is the swap ADR-003 designed for.
+- **The KMS is a simulation.** `LocalFileKms` keeps its key encryption keys in a file, restored from `KMS_KEYSTORE_JSON` on hosts without a disk. Key material in an environment variable is acceptable for a demo and unacceptable anywhere real. Production use means implementing `KmsPort` against a managed KMS (AWS KMS, GCP KMS or Vault), which is the swap ADR-003 designed for.
 - Free instances sleep when idle, so the first request after a pause is slow.
-- Free-tier databases can expire; do not store anything you need.
+- Neon's free compute scales to zero; the first query after a pause is slower. Do not store anything you need.
 - Vendor calls fail at the placeholder transport boundary by design (README, Known Limitations).

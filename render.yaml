@@ -1,5 +1,7 @@
-# Render Blueprint — see docs/deployment.md before using. NOT verified against a
-# live Render account: the Dockerfile it builds was tested locally, this file was not.
+# Render Blueprint for the free hosted demo — see docs/deployment.md, "Hosted demo".
+# Postgres is external (Neon's free plan does not expire; Render's free Postgres is
+# deleted after 30 days). Values marked `sync: false` are secrets Render asks for
+# when the Blueprint is created.
 services:
   - type: web
     name: kyc-orchestration
@@ -9,10 +11,9 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      # Neon's direct (not "-pooler") connection string; migrations run at boot.
       - key: DATABASE_URL
-        fromDatabase:
-          name: kyc-orchestration-db
-          property: connectionString
+        sync: false
       - key: REDIS_HOST
         fromService:
           type: keyvalue
@@ -23,8 +24,9 @@ services:
           type: keyvalue
           name: kyc-orchestration-redis
           property: port
+      # Shared with the console (its DEMO_JWT_SECRET), so it is set by hand, not generated.
       - key: JWT_SECRET
-        generateValue: true
+        sync: false
       - key: JWT_EXPIRES_IN
         value: 1h
       # The demo runs against in-process simulated vendors, labelled as such in
@@ -38,6 +40,13 @@ services:
         value: "60"
       - key: KMS_MASTER_KEY_PATH
         value: ./secrets/local-kek.key
+      # The free instance has no persistent disk and restarts from a fresh image after
+      # idling; this secret restores the same keys each time (`npm run demo -- keystore`).
+      - key: KMS_KEYSTORE_JSON
+        sync: false
+      # Seeds the three demo customers once, when the database has none.
+      - key: DEMO_SEED_ON_BOOT
+        value: "true"
       # Vendor adapters run against placeholder transport clients (see README
       # Known Limitations), so these are inert placeholders, not real credentials.
       - key: DIGILOCKER_CLIENT_ID
@@ -61,7 +70,3 @@ services:
     name: kyc-orchestration-redis
     plan: free
     ipAllowList: []
-
-databases:
-  - name: kyc-orchestration-db
-    plan: free

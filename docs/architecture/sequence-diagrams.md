@@ -40,6 +40,10 @@ sequenceDiagram
     UK-->>C: 201 {status: VERIFIED}
 ```
 
+![Minimum KYC — Happy Path](./sequence-minimum-kyc-happy-path.png)
+
+![Minimum KYC — Happy Path](./sequence-minimum-kyc-happy-path.png)
+
 ## Full KYC — CKYC Existing Record Branch
 
 ```mermaid
@@ -62,6 +66,10 @@ sequenceDiagram
     Note over WFE: SKIPPED — record already exists
     WFE-->>UK: allStepsSucceeded=true
 ```
+
+![Full KYC — CKYC Existing Record Branch](./sequence-full-kyc-ckyc-existing-record-branch.png)
+
+![Full KYC — CKYC Existing Record Branch](./sequence-full-kyc-ckyc-existing-record-branch.png)
 
 ## EDD — Async Video KYC + Manual Compliance Review
 
@@ -99,6 +107,10 @@ sequenceDiagram
     SM-->>PW: state=ESCALATED_TO_MANUAL
 ```
 
+![EDD — Async Video KYC + Manual Compliance Review](./sequence-edd-async-video-kyc-manual-compliance-review.png)
+
+![EDD — Async Video KYC + Manual Compliance Review](./sequence-edd-async-video-kyc-manual-compliance-review.png)
+
 ## Scenario B4.1 — Vendor Outage and Circuit Breaker
 
 ```mermaid
@@ -129,6 +141,10 @@ sequenceDiagram
     CB-->>O: success, normal service resumed
 ```
 
+![Scenario B4.1 — Vendor Outage and Circuit Breaker](./sequence-scenario-b4-1-vendor-outage-and-circuit-breaker.png)
+
+![Scenario B4.1 — Vendor Outage and Circuit Breaker](./sequence-scenario-b4-1-vendor-outage-and-circuit-breaker.png)
+
 ## Scenario B4.3 — DPDP Erasure Request
 
 ```mermaid
@@ -152,3 +168,7 @@ sequenceDiagram
     UC->>AT: record DataErasureExecuted
     UC-->>C: 201 {status: PARTIALLY_EXECUTED, legalHolds, customerResponse}
 ```
+
+![Scenario B4.3 — DPDP Erasure Request](./sequence-scenario-b4-3-dpdp-erasure-request.png)
+
+![Scenario B4.3 — DPDP Erasure Request](./sequence-scenario-b4-3-dpdp-erasure-request.png)

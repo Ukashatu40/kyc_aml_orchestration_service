@@ -11,7 +11,8 @@
             "required": true,
             "in": "path",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -26,8 +27,68 @@
               }
             }
           },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not permitted for this role or resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Customer not found"
+          },
+          "409": {
+            "description": "Request conflicts with the current state; details lists the allowed next events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error; quote the correlationId when reporting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -50,7 +111,8 @@
             "required": true,
             "in": "path",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -78,12 +140,228 @@
           "400": {
             "description": "Missing factors/deltas for the given kind"
           },
+          "401": {
+            "description": "Missing, invalid or expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not permitted for this role or resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Customer not found"
+          },
+          "409": {
+            "description": "Request conflicts with the current state; details lists the allowed next events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error; quote the correlationId when reporting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
           }
         },
         "tags": [
           "risk"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/kyc/requests": {
+      "get": {
+        "operationId": "KycController_listRequests",
+        "summary": "List verification requests, filterable by status, tier and customer. Customer tokens see only their own.",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "NOT_STARTED",
+                "INITIATED",
+                "DOCUMENTS_PENDING",
+                "DOCUMENTS_RECEIVED",
+                "VERIFICATION_IN_PROGRESS",
+                "VENDOR_CALLBACK_AWAITED",
+                "VERIFIED",
+                "REJECTED",
+                "ESCALATED_TO_MANUAL",
+                "EXPIRED",
+                "RE_VERIFICATION_REQUIRED",
+                "SUSPENDED"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "tier",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "MINIMUM",
+                "FULL",
+                "EDD",
+                "CBN_TIER_1",
+                "CBN_TIER_2",
+                "CBN_TIER_3"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KycRequestPageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not permitted for this role or resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found (also returned when a customer asks for another customer's record)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with the current state; details lists the allowed next events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error; quote the correlationId when reporting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "kyc"
         ],
         "security": [
           {
@@ -117,6 +395,76 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not permitted for this role or resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found (also returned when a customer asks for another customer's record)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with the current state; details lists the allowed next events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error; quote the correlationId when reporting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -139,7 +487,8 @@
             "required": true,
             "in": "path",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -150,6 +499,76 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/KycStatusResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not permitted for this role or resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found (also returned when a customer asks for another customer's record)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with the current state; details lists the allowed next events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error; quote the correlationId when reporting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
                 }
               }
             }
@@ -168,14 +587,15 @@
     "/api/v1/kyc/{requestId}/documents": {
       "post": {
         "operationId": "KycController_uploadDoc",
-        "summary": "Upload identity document (multipart)",
+        "summary": "Upload an identity document (JSON body, file as base64)",
         "parameters": [
           {
             "name": "requestId",
             "required": true,
             "in": "path",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -196,6 +616,76 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UploadDocumentResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not permitted for this role or resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found (also returned when a customer asks for another customer's record)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with the current state; details lists the allowed next events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error; quote the correlationId when reporting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
                 }
               }
             }
@@ -221,13 +711,91 @@
             "required": true,
             "in": "path",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KycHistoryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not permitted for this role or resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found (also returned when a customer asks for another customer's record)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with the current state; details lists the allowed next events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error; quote the correlationId when reporting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -250,7 +818,8 @@
             "required": true,
             "in": "path",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -274,10 +843,423 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not permitted for this role or resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found (also returned when a customer asks for another customer's record)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with the current state; details lists the allowed next events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error; quote the correlationId when reporting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
           }
         },
         "tags": [
           "kyc"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/kyc/{requestId}/manual-review": {
+      "post": {
+        "operationId": "KycController_recordManualReview",
+        "summary": "Compliance officer decision on a request awaiting manual review (approve or reject, with justification)",
+        "parameters": [
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualReviewRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManualReviewResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not permitted for this role or resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found (also returned when a customer asks for another customer's record)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request is not awaiting manual review"
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error; quote the correlationId when reporting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "kyc"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/kyc/{requestId}/retry": {
+      "post": {
+        "operationId": "KycController_retry",
+        "summary": "Retry a request that is waiting on a vendor outage (or whose verification never started)",
+        "parameters": [
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumeVerificationResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not permitted for this role or resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found (also returned when a customer asks for another customer's record)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request is not waiting to be retried"
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error; quote the correlationId when reporting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "kyc"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/aml/matches": {
+      "get": {
+        "operationId": "AmlController_matches",
+        "summary": "Review queue: AML matches, optionally filtered by disposition",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "disposition",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "PENDING",
+                "CLEARED",
+                "ESCALATED",
+                "UNDER_REVIEW"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AmlMatchPageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not permitted for this role or resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found (also returned when a customer asks for another customer's record)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with the current state; details lists the allowed next events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error; quote the correlationId when reporting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "aml"
         ],
         "security": [
           {
@@ -303,7 +1285,84 @@
         },
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningStartedDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not permitted for this role or resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found (also returned when a customer asks for another customer's record)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with the current state; details lists the allowed next events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error; quote the correlationId when reporting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -332,7 +1391,84 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not permitted for this role or resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found (also returned when a customer asks for another customer's record)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with the current state; details lists the allowed next events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error; quote the correlationId when reporting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -355,7 +1491,8 @@
             "required": true,
             "in": "path",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -371,13 +1508,70 @@
         },
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisposeResultDto"
+                }
+              }
+            }
           },
           "400": {
             "description": "Justification under 50 characters, or invalid disposition value"
           },
+          "401": {
+            "description": "Missing, invalid or expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not permitted for this role or resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
           "404": {
             "description": ""
+          },
+          "409": {
+            "description": "Request conflicts with the current state; details lists the allowed next events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error; quote the correlationId when reporting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -400,13 +1594,91 @@
             "required": true,
             "in": "path",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonitoringRegisteredDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not permitted for this role or resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found (also returned when a customer asks for another customer's record)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with the current state; details lists the allowed next events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error; quote the correlationId when reporting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -424,9 +1696,96 @@
         "operationId": "AmlController_batchClassify",
         "summary": "Batch-classify AML screening matches per Scenario B4.2 — auto-clear false positives, auto-freeze true matches, queue ambiguous matches for review",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchClassifyRequestDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchClassifyResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not permitted for this role or resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found (also returned when a customer asks for another customer's record)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with the current state; details lists the allowed next events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error; quote the correlationId when reporting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -485,10 +1844,117 @@
         ]
       }
     },
+    "/api/v1/data/erasure-request/submit": {
+      "post": {
+        "operationId": "DataErasureController_lodge",
+        "summary": "Lodge a data erasure request. It is evaluated against legal holds and executed by a compliance officer.",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitErasureRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErasureLodgedDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not permitted for this role or resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found (also returned when a customer asks for another customer's record)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with the current state; details lists the allowed next events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error; quote the correlationId when reporting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "data-erasure"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/data/erasure-request": {
       "post": {
         "operationId": "DataErasureController_submit",
-        "summary": "Submit DPDP Act erasure request",
+        "summary": "Evaluate and execute a data erasure request against legal holds (DPDP Act in India, NDPA in Nigeria — per customer jurisdiction). Pass requestId to execute a request a customer lodged.",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -507,6 +1973,221 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DataErasureResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not permitted for this role or resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found (also returned when a customer asks for another customer's record)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with the current state; details lists the allowed next events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error; quote the correlationId when reporting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "data-erasure"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/data/erasure-requests": {
+      "get": {
+        "operationId": "DataErasureController_list",
+        "summary": "List erasure requests, newest first, optionally by status. Customer tokens see only their own.",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "RECEIVED",
+                "EVALUATING",
+                "PARTIALLY_EXECUTED",
+                "SCHEDULED",
+                "COMPLETED",
+                "REJECTED"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "description": "Customer tokens are always limited to their own customer, whatever is passed here",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErasurePageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not permitted for this role or resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found (also returned when a customer asks for another customer's record)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with the current state; details lists the allowed next events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error; quote the correlationId when reporting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
                 }
               }
             }
@@ -532,13 +2213,91 @@
             "required": true,
             "in": "path",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErasureRecordDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not permitted for this role or resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found (also returned when a customer asks for another customer's record)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with the current state; details lists the allowed next events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error; quote the correlationId when reporting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -554,20 +2313,155 @@
     "/api/v1/audit/customer/{customerId}": {
       "get": {
         "operationId": "AuditController_getCustomerAuditTrail",
-        "summary": "Audit trail for a customer (filterable)",
+        "summary": "A customer's audit trail in chain order, paginated and filterable by event type, actor and date range",
         "parameters": [
           {
             "name": "customerId",
             "required": true,
             "in": "path",
             "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "eventType",
+            "required": false,
+            "in": "query",
+            "description": "Exact event type, e.g. AmlAlertCleared",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "actorId",
+            "required": false,
+            "in": "query",
+            "description": "Exact actor ID (the JWT subject)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
               "type": "string"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditTrailPageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not permitted for this role or resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found (also returned when a customer asks for another customer's record)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with the current state; details lists the allowed next events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error; quote the correlationId when reporting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -590,13 +2484,91 @@
             "required": true,
             "in": "path",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChainVerifyDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not permitted for this role or resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found (also returned when a customer asks for another customer's record)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with the current state; details lists the allowed next events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error; quote the correlationId when reporting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -626,7 +2598,84 @@
         },
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RbiReportDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not permitted for this role or resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found (also returned when a customer asks for another customer's record)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with the current state; details lists the allowed next events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error; quote the correlationId when reporting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -649,13 +2698,94 @@
             "required": true,
             "in": "path",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VerificationStepDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not permitted for this role or resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found (also returned when a customer asks for another customer's record)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with the current state; details lists the allowed next events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error; quote the correlationId when reporting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -675,7 +2805,14 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthReportDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -690,47 +2827,326 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/VendorHealthDto"
+                  }
+                }
+              }
+            }
           }
         },
         "tags": [
           "health"
         ]
       }
+    },
+    "/api/v1/customers": {
+      "get": {
+        "operationId": "CustomersController_list",
+        "summary": "Search and list customers (no personal data: IDs, tier, status, risk)",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Case-insensitive substring of the external customer ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "jurisdiction",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "INDIA",
+                "NIGERIA"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "tier",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "MINIMUM",
+                "FULL",
+                "EDD",
+                "CBN_TIER_1",
+                "CBN_TIER_2",
+                "CBN_TIER_3"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "NOT_STARTED",
+                "INITIATED",
+                "DOCUMENTS_PENDING",
+                "DOCUMENTS_RECEIVED",
+                "VERIFICATION_IN_PROGRESS",
+                "VENDOR_CALLBACK_AWAITED",
+                "VERIFIED",
+                "REJECTED",
+                "ESCALATED_TO_MANUAL",
+                "EXPIRED",
+                "RE_VERIFICATION_REQUIRED",
+                "SUSPENDED"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerPageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not permitted for this role or resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found (also returned when a customer asks for another customer's record)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with the current state; details lists the allowed next events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error; quote the correlationId when reporting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customers"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/customers/{customerId}": {
+      "get": {
+        "operationId": "CustomersController_get",
+        "summary": "Customer summary",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerSummaryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not permitted for this role or resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found (also returned when a customer asks for another customer's record)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with the current state; details lists the allowed next events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error; quote the correlationId when reporting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customers"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
     }
   },
   "info": {
     "title": "KYC/AML Orchestration Service",
-    "description": "BED-6D — Vendor-agnostic KYC/AML orchestration for QuickLend Financial Services. Implements RBI-aligned tiered KYC (Minimum/Full/EDD), envelope-encrypted document storage, and a tamper-evident audit trail. See /docs/architecture/ for diagrams and /docs/adr/ for design rationale.",
+    "description": "Vendor-agnostic KYC/AML orchestration for India (RBI tiers) and Nigeria (CBN tiers): envelope-encrypted documents, a hash-chained audit trail, AML disposition and NDPA/DPDP erasure. Vendors may be simulated; check GET /api/v1/health `vendorMode`.",
     "version": "0.1.0",
     "contact": {}
   },
-  "tags": [
+  "tags": [],
+  "servers": [
     {
-      "name": "kyc",
-      "description": "KYC verification lifecycle — initiation, document upload, status, history, escalation"
-    },
-    {
-      "name": "aml",
-      "description": "AML/sanctions screening alert disposition"
-    },
-    {
-      "name": "risk",
-      "description": "Risk scoring — retrieval and recalculation, including automatic EDD tier upgrade"
-    },
-    {
-      "name": "data-erasure",
-      "description": "DPDP Act Section 8(7) erasure requests"
-    },
-    {
-      "name": "webhooks",
-      "description": "Inbound vendor webhook callbacks (HMAC-authenticated, not JWT)"
+      "url": "/",
+      "description": "Same origin"
     }
   ],
-  "servers": [],
   "components": {
     "securitySchemes": {
-      "access-token": {
+      "bearer": {
         "scheme": "bearer",
         "bearerFormat": "JWT",
         "type": "http"
@@ -871,6 +3287,121 @@
           "correlationId"
         ]
       },
+      "KycRequestSummaryDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "customerId": {
+            "type": "string"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "MINIMUM",
+              "FULL",
+              "EDD",
+              "CBN_TIER_1",
+              "CBN_TIER_2",
+              "CBN_TIER_3"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NOT_STARTED",
+              "INITIATED",
+              "DOCUMENTS_PENDING",
+              "DOCUMENTS_RECEIVED",
+              "VERIFICATION_IN_PROGRESS",
+              "VENDOR_CALLBACK_AWAITED",
+              "VERIFIED",
+              "REJECTED",
+              "ESCALATED_TO_MANUAL",
+              "EXPIRED",
+              "RE_VERIFICATION_REQUIRED",
+              "SUSPENDED"
+            ]
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "STARTING",
+              "AWAITING_DOCUMENTS",
+              "VERIFYING",
+              "WAITING_ON_VENDOR",
+              "AWAITING_VENDOR_RESPONSE",
+              "UNDER_REVIEW",
+              "VERIFIED",
+              "REJECTED",
+              "EXPIRED",
+              "RE_VERIFICATION_REQUIRED",
+              "SUSPENDED"
+            ],
+            "description": "Coarse, customer-safe stage. WAITING_ON_VENDOR means a vendor outage, not a rejection."
+          },
+          "customerMessage": {
+            "type": "string",
+            "description": "Wording that is safe to show to the customer as-is"
+          },
+          "currentStep": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "requestId",
+          "customerId",
+          "tier",
+          "status",
+          "phase",
+          "customerMessage",
+          "currentStep",
+          "createdAt",
+          "completedAt",
+          "expiresAt"
+        ]
+      },
+      "KycRequestPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KycRequestSummaryDto"
+            }
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ]
+      },
       "InitiateKycRequestDto": {
         "type": "object",
         "properties": {
@@ -879,20 +3410,21 @@
             "description": "The customer to initiate KYC verification for"
           },
           "loanAmountInr": {
-            "type": "number"
+            "type": "number",
+            "default": 0,
+            "description": "Indian customers only: drives the Minimum/Full/EDD tier. Ignored for Nigerian customers, whose CBN tier comes from the BVN/NIN on file."
           },
           "isPep": {
-            "type": "boolean"
+            "type": "boolean",
+            "default": false
           },
           "isHighRiskJurisdiction": {
-            "type": "boolean"
+            "type": "boolean",
+            "default": false
           }
         },
         "required": [
-          "customerId",
-          "loanAmountInr",
-          "isPep",
-          "isHighRiskJurisdiction"
+          "customerId"
         ]
       },
       "InitiateKycResponseDto": {
@@ -906,7 +3438,10 @@
             "enum": [
               "MINIMUM",
               "FULL",
-              "EDD"
+              "EDD",
+              "CBN_TIER_1",
+              "CBN_TIER_2",
+              "CBN_TIER_3"
             ]
           },
           "status": {
@@ -933,6 +3468,31 @@
           "status"
         ]
       },
+      "RequiredDocumentDto": {
+        "type": "object",
+        "properties": {
+          "documentType": {
+            "type": "string",
+            "enum": [
+              "AADHAAR",
+              "PAN",
+              "DRIVING_LICENCE",
+              "ADDRESS_PROOF",
+              "INCOME_PROOF",
+              "VIDEO_RECORDING",
+              "PHOTOGRAPH",
+              "OTHER"
+            ]
+          },
+          "mandatory": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "documentType",
+          "mandatory"
+        ]
+      },
       "KycStatusResponseDto": {
         "type": "object",
         "properties": {
@@ -947,7 +3507,10 @@
             "enum": [
               "MINIMUM",
               "FULL",
-              "EDD"
+              "EDD",
+              "CBN_TIER_1",
+              "CBN_TIER_2",
+              "CBN_TIER_3"
             ]
           },
           "status": {
@@ -967,8 +3530,29 @@
               "SUSPENDED"
             ]
           },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "STARTING",
+              "AWAITING_DOCUMENTS",
+              "VERIFYING",
+              "WAITING_ON_VENDOR",
+              "AWAITING_VENDOR_RESPONSE",
+              "UNDER_REVIEW",
+              "VERIFIED",
+              "REJECTED",
+              "EXPIRED",
+              "RE_VERIFICATION_REQUIRED",
+              "SUSPENDED"
+            ],
+            "description": "Coarse, customer-safe stage. WAITING_ON_VENDOR means a vendor outage, not a rejection."
+          },
+          "customerMessage": {
+            "type": "string",
+            "description": "Wording that is safe to show to the customer as-is"
+          },
           "currentStep": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "createdAt": {
@@ -976,12 +3560,37 @@
             "type": "string"
           },
           "completedAt": {
-            "type": "object",
+            "type": "string",
+            "format": "date-time",
             "nullable": true
           },
           "expiresAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "requiredDocuments": {
+            "description": "Documents this tier asks for. Empty for tiers that verify without documents.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RequiredDocumentDto"
+            }
+          },
+          "receivedDocuments": {
+            "type": "array",
+            "description": "Document types already on file for the customer",
+            "items": {
+              "type": "string",
+              "enum": [
+                "AADHAAR",
+                "PAN",
+                "DRIVING_LICENCE",
+                "ADDRESS_PROOF",
+                "INCOME_PROOF",
+                "VIDEO_RECORDING",
+                "PHOTOGRAPH",
+                "OTHER"
+              ]
+            }
           }
         },
         "required": [
@@ -989,10 +3598,14 @@
           "customerId",
           "tier",
           "status",
+          "phase",
+          "customerMessage",
           "currentStep",
           "createdAt",
           "completedAt",
-          "expiresAt"
+          "expiresAt",
+          "requiredDocuments",
+          "receivedDocuments"
         ]
       },
       "UploadDocumentRequestDto": {
@@ -1016,7 +3629,8 @@
           },
           "fileBase64": {
             "type": "string",
-            "description": "Base64-encoded file bytes — see README known limitations re: true multipart support"
+            "description": "Base64-encoded file bytes, at most 5 MB decoded. Sent as JSON, not multipart (see README known limitations).",
+            "maxLength": 6990508
           }
         },
         "required": [
@@ -1058,6 +3672,89 @@
           "allRequiredDocumentsPresent"
         ]
       },
+      "AuditEventDto": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "eventType": {
+            "type": "string"
+          },
+          "eventVersion": {
+            "type": "number"
+          },
+          "actorType": {
+            "type": "string",
+            "enum": [
+              "SYSTEM",
+              "USER",
+              "VENDOR",
+              "SCHEDULER"
+            ]
+          },
+          "actorId": {
+            "type": "string"
+          },
+          "correlationId": {
+            "type": "string"
+          },
+          "eventPayload": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Decrypted event payload. May contain personal data."
+          },
+          "previousEventHash": {
+            "type": "string",
+            "nullable": true
+          },
+          "eventHash": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "eventId",
+          "customerId",
+          "eventType",
+          "eventVersion",
+          "actorType",
+          "actorId",
+          "correlationId",
+          "eventPayload",
+          "previousEventHash",
+          "eventHash",
+          "createdAt"
+        ]
+      },
+      "KycHistoryDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditEventDto"
+            }
+          }
+        },
+        "required": [
+          "customerId",
+          "events"
+        ]
+      },
       "EscalateTierRequestDto": {
         "type": "object",
         "properties": {
@@ -1066,7 +3763,10 @@
             "enum": [
               "MINIMUM",
               "FULL",
-              "EDD"
+              "EDD",
+              "CBN_TIER_1",
+              "CBN_TIER_2",
+              "CBN_TIER_3"
             ]
           },
           "reason": {
@@ -1088,7 +3788,10 @@
             "enum": [
               "MINIMUM",
               "FULL",
-              "EDD"
+              "EDD",
+              "CBN_TIER_1",
+              "CBN_TIER_2",
+              "CBN_TIER_3"
             ]
           },
           "newTier": {
@@ -1096,13 +3799,180 @@
             "enum": [
               "MINIMUM",
               "FULL",
-              "EDD"
+              "EDD",
+              "CBN_TIER_1",
+              "CBN_TIER_2",
+              "CBN_TIER_3"
             ]
           }
         },
         "required": [
           "previousTier",
           "newTier"
+        ]
+      },
+      "ManualReviewRequestDto": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "APPROVE",
+              "REJECT"
+            ]
+          },
+          "justification": {
+            "type": "string",
+            "minLength": 50
+          }
+        },
+        "required": [
+          "decision",
+          "justification"
+        ]
+      },
+      "ManualReviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "APPROVE",
+              "REJECT"
+            ]
+          }
+        },
+        "required": [
+          "requestId",
+          "status",
+          "decision"
+        ]
+      },
+      "ResumeVerificationResponseDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NOT_STARTED",
+              "INITIATED",
+              "DOCUMENTS_PENDING",
+              "DOCUMENTS_RECEIVED",
+              "VERIFICATION_IN_PROGRESS",
+              "VENDOR_CALLBACK_AWAITED",
+              "VERIFIED",
+              "REJECTED",
+              "ESCALATED_TO_MANUAL",
+              "EXPIRED",
+              "RE_VERIFICATION_REQUIRED",
+              "SUSPENDED"
+            ]
+          },
+          "retryPending": {
+            "type": "boolean",
+            "description": "True when the retry ended on another vendor outage and the request is still waiting"
+          }
+        },
+        "required": [
+          "requestId",
+          "status",
+          "retryPending"
+        ]
+      },
+      "AmlMatchDto": {
+        "type": "object",
+        "properties": {
+          "matchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "matchedName": {
+            "type": "string"
+          },
+          "matchedList": {
+            "type": "string"
+          },
+          "matchConfidence": {
+            "type": "number"
+          },
+          "riskScore": {
+            "type": "number"
+          },
+          "disposition": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "CLEARED",
+              "ESCALATED",
+              "UNDER_REVIEW"
+            ]
+          },
+          "dispositionBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "dispositionAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "matchId",
+          "customerId",
+          "matchedName",
+          "matchedList",
+          "matchConfidence",
+          "riskScore",
+          "disposition",
+          "dispositionBy",
+          "dispositionAt",
+          "createdAt"
+        ]
+      },
+      "AmlMatchPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AmlMatchDto"
+            }
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
         ]
       },
       "TriggerAmlScreeningRequestDto": {
@@ -1136,6 +4006,47 @@
           "dateOfBirth"
         ]
       },
+      "ScreeningStartedDto": {
+        "type": "object",
+        "properties": {
+          "screeningId": {
+            "type": "string"
+          },
+          "isAsync": {
+            "type": "boolean"
+          },
+          "matchCount": {
+            "type": "number",
+            "description": "Matches now awaiting disposition in the review queue"
+          }
+        },
+        "required": [
+          "screeningId",
+          "isAsync",
+          "matchCount"
+        ]
+      },
+      "ScreeningResultDto": {
+        "type": "object",
+        "properties": {
+          "vendorReferenceId": {
+            "type": "string"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "normalisedData": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "matchCount, matches[], highestRiskScore, highestConfidence, requiresDisposition"
+          }
+        },
+        "required": [
+          "vendorReferenceId",
+          "success",
+          "normalisedData"
+        ]
+      },
       "DisposeAlertRequestDto": {
         "type": "object",
         "properties": {
@@ -1156,11 +4067,207 @@
           "justification"
         ]
       },
+      "DisposeResultDto": {
+        "type": "object",
+        "properties": {
+          "matchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "disposition": {
+            "type": "string",
+            "enum": [
+              "CLEARED",
+              "ESCALATED"
+            ]
+          },
+          "correlationId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "matchId",
+          "disposition",
+          "correlationId"
+        ]
+      },
+      "MonitoringRegisteredDto": {
+        "type": "object",
+        "properties": {
+          "monitoringWebhookId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "monitoringWebhookId"
+        ]
+      },
+      "BatchMatchDto": {
+        "type": "object",
+        "properties": {
+          "matchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "matchedName": {
+            "type": "string"
+          },
+          "matchedList": {
+            "type": "string"
+          },
+          "matchConfidencePercent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "matchId",
+          "customerId",
+          "matchedName",
+          "matchedList",
+          "matchConfidencePercent"
+        ]
+      },
+      "BatchClassifyRequestDto": {
+        "type": "object",
+        "properties": {
+          "matches": {
+            "minItems": 1,
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BatchMatchDto"
+            }
+          }
+        },
+        "required": [
+          "matches"
+        ]
+      },
+      "BatchClassifiedMatchDto": {
+        "type": "object",
+        "properties": {
+          "matchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "classification": {
+            "type": "string",
+            "enum": [
+              "FALSE_POSITIVE",
+              "AMBIGUOUS",
+              "TRUE_MATCH"
+            ]
+          },
+          "disposition": {
+            "type": "string",
+            "enum": [
+              "CLEARED",
+              "ESCALATED",
+              "UNDER_REVIEW"
+            ]
+          },
+          "justification": {
+            "type": "string",
+            "nullable": true
+          },
+          "strTaskId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "matchId",
+          "customerId",
+          "classification",
+          "disposition",
+          "justification",
+          "strTaskId"
+        ]
+      },
+      "BatchClassifyResultDto": {
+        "type": "object",
+        "properties": {
+          "totalMatches": {
+            "type": "number"
+          },
+          "falsePositiveCount": {
+            "type": "number"
+          },
+          "trueMatchCount": {
+            "type": "number"
+          },
+          "ambiguousCount": {
+            "type": "number"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BatchClassifiedMatchDto"
+            }
+          }
+        },
+        "required": [
+          "totalMatches",
+          "falsePositiveCount",
+          "trueMatchCount",
+          "ambiguousCount",
+          "results"
+        ]
+      },
+      "SubmitErasureRequestDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "customerId"
+        ]
+      },
+      "ErasureLodgedDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "RECEIVED"
+            ]
+          },
+          "customerResponse": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "requestId",
+          "status",
+          "customerResponse"
+        ]
+      },
       "DataErasureRequestDto": {
         "type": "object",
         "properties": {
           "customerId": {
             "type": "string"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Execute a request a customer already lodged (status RECEIVED)"
           },
           "relationshipEndDate": {
             "type": "string",
@@ -1193,7 +4300,8 @@
             "type": "string"
           },
           "expiryDate": {
-            "type": "object",
+            "type": "string",
+            "format": "date-time",
             "nullable": true
           }
         },
@@ -1231,7 +4339,8 @@
             }
           },
           "scheduledCompletionDate": {
-            "type": "object",
+            "type": "string",
+            "format": "date-time",
             "nullable": true
           },
           "customerResponse": {
@@ -1248,6 +4357,187 @@
           "customerResponse"
         ]
       },
+      "ErasureLegalHoldDto": {
+        "type": "object",
+        "properties": {
+          "holdType": {
+            "type": "string",
+            "enum": [
+              "PMLA",
+              "NIGERIA_AML_ACT",
+              "ACTIVE_LOAN",
+              "INVESTIGATION",
+              "LITIGATION"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "expiryDate": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "holdType",
+          "reason",
+          "expiryDate"
+        ]
+      },
+      "ErasureRecordDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestorId": {
+            "type": "string"
+          },
+          "requestDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "RECEIVED",
+              "EVALUATING",
+              "PARTIALLY_EXECUTED",
+              "SCHEDULED",
+              "COMPLETED",
+              "REJECTED"
+            ]
+          },
+          "legalHolds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ErasureLegalHoldDto"
+            }
+          },
+          "eligibleDataCategories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "anonymisedDataCategories": {
+            "nullable": true,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "scheduledCompletionDate": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "responseSentAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "requestId",
+          "customerId",
+          "requestorId",
+          "requestDate",
+          "status",
+          "legalHolds",
+          "eligibleDataCategories",
+          "anonymisedDataCategories",
+          "scheduledCompletionDate",
+          "responseSentAt",
+          "completedAt"
+        ]
+      },
+      "ErasurePageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ErasureRecordDto"
+            }
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ]
+      },
+      "AuditTrailPageDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventCount": {
+            "type": "number",
+            "description": "Total events matching the filters, across all pages"
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditEventDto"
+            }
+          }
+        },
+        "required": [
+          "customerId",
+          "eventCount",
+          "page",
+          "pageSize",
+          "events"
+        ]
+      },
+      "ChainVerifyDto": {
+        "type": "object",
+        "properties": {
+          "valid": {
+            "type": "boolean",
+            "description": "No break detected in the fields the hash covers (see ADR-002)"
+          },
+          "brokenAtEventId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "valid",
+          "brokenAtEventId"
+        ]
+      },
       "RbiInspectionReportRequestDto": {
         "type": "object",
         "properties": {
@@ -1261,6 +4551,433 @@
         },
         "required": [
           "customerIds"
+        ]
+      },
+      "RbiReportEventDto": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "eventType": {
+            "type": "string"
+          },
+          "actorType": {
+            "type": "string"
+          },
+          "actorId": {
+            "type": "string"
+          },
+          "correlationId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "eventId",
+          "eventType",
+          "actorType",
+          "actorId",
+          "correlationId",
+          "createdAt"
+        ]
+      },
+      "RbiReportEntryDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventCount": {
+            "type": "number"
+          },
+          "chainValid": {
+            "type": "boolean"
+          },
+          "brokenAtEventId": {
+            "type": "string",
+            "nullable": true
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RbiReportEventDto"
+            }
+          }
+        },
+        "required": [
+          "customerId",
+          "eventCount",
+          "chainValid",
+          "brokenAtEventId",
+          "events"
+        ]
+      },
+      "RbiReportDto": {
+        "type": "object",
+        "properties": {
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "customerCount": {
+            "type": "number"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RbiReportEntryDto"
+            }
+          }
+        },
+        "required": [
+          "generatedAt",
+          "customerCount",
+          "entries"
+        ]
+      },
+      "VerificationStepDto": {
+        "type": "object",
+        "properties": {
+          "stepId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vendorType": {
+            "type": "string",
+            "enum": [
+              "DIGILOCKER",
+              "CKYC",
+              "VIDEO_KYC",
+              "AML_SCREENING",
+              "BVN",
+              "NIN"
+            ],
+            "nullable": true
+          },
+          "vendorAdapterVersion": {
+            "type": "string"
+          },
+          "stepOrder": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "FAILED",
+              "SKIPPED",
+              "TIMED_OUT"
+            ]
+          },
+          "vendorReferenceId": {
+            "type": "string",
+            "nullable": true
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "retryCount": {
+            "type": "number"
+          },
+          "errorCode": {
+            "type": "string",
+            "nullable": true,
+            "description": "Normalised error code for a failed step; staff only"
+          }
+        },
+        "required": [
+          "stepId",
+          "requestId",
+          "vendorType",
+          "vendorAdapterVersion",
+          "stepOrder",
+          "status",
+          "vendorReferenceId",
+          "startedAt",
+          "completedAt",
+          "retryCount",
+          "errorCode"
+        ]
+      },
+      "VendorHealthDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "UP",
+              "DOWN"
+            ]
+          },
+          "circuitBreaker": {
+            "type": "string",
+            "enum": [
+              "CLOSED",
+              "OPEN",
+              "HALF_OPEN"
+            ]
+          },
+          "latencyMs": {
+            "type": "number"
+          },
+          "error": {
+            "type": "string",
+            "description": "Operator-facing; never show to customers"
+          }
+        },
+        "required": [
+          "status",
+          "circuitBreaker"
+        ]
+      },
+      "HealthReportDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "HEALTHY",
+              "DEGRADED",
+              "UNHEALTHY"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "vendorMode": {
+            "type": "string",
+            "enum": [
+              "simulated",
+              "placeholder"
+            ],
+            "description": "'simulated' = in-process stand-in vendors; 'placeholder' = real transports not built, vendor calls fail"
+          },
+          "dependencies": {
+            "type": "object",
+            "properties": {
+              "database": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "UP",
+                      "DOWN"
+                    ]
+                  },
+                  "latencyMs": {
+                    "type": "number"
+                  }
+                }
+              },
+              "vendors": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/VendorHealthDto"
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "status",
+          "timestamp",
+          "vendorMode",
+          "dependencies"
+        ]
+      },
+      "CustomerSummaryDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "externalId": {
+            "type": "string"
+          },
+          "jurisdiction": {
+            "type": "string",
+            "enum": [
+              "INDIA",
+              "NIGERIA"
+            ]
+          },
+          "kycTier": {
+            "type": "string",
+            "enum": [
+              "MINIMUM",
+              "FULL",
+              "EDD",
+              "CBN_TIER_1",
+              "CBN_TIER_2",
+              "CBN_TIER_3"
+            ]
+          },
+          "kycStatus": {
+            "type": "string",
+            "enum": [
+              "NOT_STARTED",
+              "INITIATED",
+              "DOCUMENTS_PENDING",
+              "DOCUMENTS_RECEIVED",
+              "VERIFICATION_IN_PROGRESS",
+              "VENDOR_CALLBACK_AWAITED",
+              "VERIFIED",
+              "REJECTED",
+              "ESCALATED_TO_MANUAL",
+              "EXPIRED",
+              "RE_VERIFICATION_REQUIRED",
+              "SUSPENDED"
+            ]
+          },
+          "riskScore": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "ckycKin": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastVerifiedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "nextVerificationDue": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "customerId",
+          "externalId",
+          "jurisdiction",
+          "kycTier",
+          "kycStatus",
+          "riskScore",
+          "ckycKin",
+          "lastVerifiedAt",
+          "nextVerificationDue",
+          "createdAt"
+        ]
+      },
+      "CustomerPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerSummaryDto"
+            }
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ]
+      },
+      "ErrorDetailDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field"
+        ]
+      },
+      "ErrorBodyDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "VALIDATION_ERROR",
+              "AUTHENTICATION_ERROR",
+              "AUTHORISATION_ERROR",
+              "NOT_FOUND",
+              "CONFLICT",
+              "RATE_LIMITED",
+              "VENDOR_ERROR",
+              "VENDOR_UNAVAILABLE",
+              "INTERNAL_ERROR",
+              "HTTP_ERROR"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "details": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ErrorDetailDto"
+            }
+          },
+          "correlationId": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "correlationId",
+          "timestamp"
+        ]
+      },
+      "ErrorEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBodyDto"
+          }
+        },
+        "required": [
+          "error"
         ]
       }
     }

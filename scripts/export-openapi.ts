@@ -1,11 +1,9 @@
-console.log('Script starting...');
-
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
-import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { writeFileSync, mkdirSync, existsSync } from 'fs';
 import { dump } from 'js-yaml';
 import { AppModule } from '../src/app.module';
+import { buildOpenApiDocument } from '../src/api/openapi';
 
 /**
  * Generates docs/api/openapi.yaml from the actual Swagger decorators on
@@ -19,29 +17,7 @@ async function exportOpenApiSpec(): Promise<void> {
   });
 
   console.log('Nest app created successfully');
-  const config = new DocumentBuilder()
-    .setTitle('KYC/AML Orchestration Service')
-    .setDescription(
-      'BED-6D — Vendor-agnostic KYC/AML orchestration for QuickLend Financial Services. ' +
-        'Implements RBI-aligned tiered KYC (Minimum/Full/EDD), envelope-encrypted document storage, ' +
-        'and a tamper-evident audit trail. See /docs/architecture/ for diagrams and /docs/adr/ for design rationale.',
-    )
-    .setVersion('0.1.0')
-    .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT' }, 'access-token')
-    .addTag(
-      'kyc',
-      'KYC verification lifecycle — initiation, document upload, status, history, escalation',
-    )
-    .addTag('aml', 'AML/sanctions screening alert disposition')
-    .addTag(
-      'risk',
-      'Risk scoring — retrieval and recalculation, including automatic EDD tier upgrade',
-    )
-    .addTag('data-erasure', 'DPDP Act Section 8(7) erasure requests')
-    .addTag('webhooks', 'Inbound vendor webhook callbacks (HMAC-authenticated, not JWT)')
-    .build();
-
-  const document = SwaggerModule.createDocument(app, config);
+  const document = buildOpenApiDocument(app);
 
   const outDir = 'docs/api';
   if (!existsSync(outDir)) mkdirSync(outDir, { recursive: true });

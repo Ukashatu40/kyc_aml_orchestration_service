@@ -1,0 +1,2212 @@
+{
+  "item": [
+    {
+      "id": "e62c6f3f-8957-4825-93a8-14313722b255",
+      "name": "kyc",
+      "description": {
+        "content": "KYC verification lifecycle — initiation, document upload, status, history, escalation",
+        "type": "text/plain"
+      },
+      "item": [
+        {
+          "id": "6b2ed5ac-8f37-4762-bb2f-10b0971a2ce6",
+          "name": "Start new KYC verification for a customer",
+          "request": {
+            "name": "Start new KYC verification for a customer",
+            "description": {},
+            "url": {
+              "path": [
+                "api",
+                "v1",
+                "kyc",
+                "initiate"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": \"string\",\n  \"loanAmountInr\": 7850.59485722862,\n  \"isPep\": false,\n  \"isHighRiskJurisdiction\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "id": "f4aefd47-48de-4866-b886-f4d7f40b1ec7",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "v1",
+                    "kyc",
+                    "initiate"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerId\": \"string\",\n  \"loanAmountInr\": 7850.59485722862,\n  \"isPep\": false,\n  \"isHighRiskJurisdiction\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"requestId\": \"string\",\n  \"tier\": \"CBN_TIER_2\",\n  \"status\": \"REJECTED\"\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "d910101c-68d2-4a33-9d45-ce292c9b1582",
+          "name": "Check current verification status and progress",
+          "request": {
+            "name": "Check current verification status and progress",
+            "description": {},
+            "url": {
+              "path": [
+                "api",
+                "v1",
+                "kyc",
+                ":requestId",
+                "status"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "string",
+                  "key": "requestId",
+                  "description": "(Required) "
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [
+            {
+              "id": "a952dbfe-8fa4-456a-b172-929b284e446a",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "v1",
+                    "kyc",
+                    ":requestId",
+                    "status"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "string",
+                      "key": "requestId",
+                      "description": "(Required) "
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"requestId\": \"string\",\n  \"customerId\": \"string\",\n  \"tier\": \"CBN_TIER_1\",\n  \"status\": \"VERIFIED\",\n  \"currentStep\": {},\n  \"createdAt\": \"1997-12-19T12:00:48.960Z\",\n  \"completedAt\": {},\n  \"expiresAt\": \"1970-04-03T18:11:47.426Z\"\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "12beb1b6-5f21-46a8-a8d6-23363b97cc26",
+          "name": "Upload identity document (multipart)",
+          "request": {
+            "name": "Upload identity document (multipart)",
+            "description": {},
+            "url": {
+              "path": [
+                "api",
+                "v1",
+                "kyc",
+                ":requestId",
+                "documents"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "string",
+                  "key": "requestId",
+                  "description": "(Required) "
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": \"string\",\n  \"documentType\": \"ADDRESS_PROOF\",\n  \"fileBase64\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "id": "42b796e3-d590-4a84-8e5f-fef2eade1dcb",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "v1",
+                    "kyc",
+                    ":requestId",
+                    "documents"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "string",
+                      "key": "requestId",
+                      "description": "(Required) "
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerId\": \"string\",\n  \"documentType\": \"ADDRESS_PROOF\",\n  \"fileBase64\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"documentId\": \"string\",\n  \"requestStatus\": \"DOCUMENTS_RECEIVED\",\n  \"allRequiredDocumentsPresent\": false\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "a1ec16bb-ac41-4d81-84b6-4c47e22d73fb",
+          "name": "Complete verification history for a customer",
+          "request": {
+            "name": "Complete verification history for a customer",
+            "description": {},
+            "url": {
+              "path": [
+                "api",
+                "v1",
+                "kyc",
+                "customer",
+                ":customerId",
+                "history"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "string",
+                  "key": "customerId",
+                  "description": "(Required) "
+                }
+              ]
+            },
+            "method": "GET"
+          },
+          "response": [
+            {
+              "id": "2a1ef42e-ec2b-4e54-a95f-16dfa47932d7",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "v1",
+                    "kyc",
+                    "customer",
+                    ":customerId",
+                    "history"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "string",
+                      "key": "customerId",
+                      "description": "(Required) "
+                    }
+                  ]
+                },
+                "method": "GET",
+                "body": {}
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/plain"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "text"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "3c1d5db8-3177-4400-bb96-6ed4f21f62b1",
+          "name": "Manual escalation to higher KYC tier",
+          "request": {
+            "name": "Manual escalation to higher KYC tier",
+            "description": {},
+            "url": {
+              "path": [
+                "api",
+                "v1",
+                "kyc",
+                ":requestId",
+                "escalate"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "string",
+                  "key": "requestId",
+                  "description": "(Required) "
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetTier\": \"CBN_TIER_3\",\n  \"reason\": \"stringstring\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "id": "51364e2a-c715-4b12-b0d9-4b0c4123c2e7",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "v1",
+                    "kyc",
+                    ":requestId",
+                    "escalate"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "string",
+                      "key": "requestId",
+                      "description": "(Required) "
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"targetTier\": \"CBN_TIER_3\",\n  \"reason\": \"stringstring\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"previousTier\": \"EDD\",\n  \"newTier\": \"FULL\"\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "f9a1a01c-70af-4e5e-a8e7-56be55fa65f8",
+      "name": "aml",
+      "description": {
+        "content": "AML/sanctions screening alert disposition",
+        "type": "text/plain"
+      },
+      "item": [
+        {
+          "id": "c5ec3b10-f630-4fe1-b568-93612da17d6b",
+          "name": "Trigger AML screening for a customer",
+          "request": {
+            "name": "Trigger AML screening for a customer",
+            "description": {},
+            "url": {
+              "path": [
+                "api",
+                "v1",
+                "aml",
+                "screen"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": \"string\",\n  \"fullName\": \"string\",\n  \"dateOfBirth\": \"string\",\n  \"nationality\": \"string\",\n  \"screeningType\": \"PEP\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "id": "f48c6e7b-f392-4da5-9e7c-46569a62fd18",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "v1",
+                    "aml",
+                    "screen"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerId\": \"string\",\n  \"fullName\": \"string\",\n  \"dateOfBirth\": \"string\",\n  \"nationality\": \"string\",\n  \"screeningType\": \"PEP\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/plain"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "text"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "119fb5b1-9a61-4475-bcd6-db024a2f3bb6",
+          "name": "Get screening results with match details",
+          "request": {
+            "name": "Get screening results with match details",
+            "description": {},
+            "url": {
+              "path": [
+                "api",
+                "v1",
+                "aml",
+                "screen",
+                ":screeningId"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "string",
+                  "key": "screeningId",
+                  "description": "(Required) "
+                }
+              ]
+            },
+            "method": "GET"
+          },
+          "response": [
+            {
+              "id": "b0c4ab19-f276-49af-81f5-613ce51ca3cd",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "v1",
+                    "aml",
+                    "screen",
+                    ":screeningId"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "string",
+                      "key": "screeningId",
+                      "description": "(Required) "
+                    }
+                  ]
+                },
+                "method": "GET",
+                "body": {}
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/plain"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "text"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "84fe71fd-a37c-47e9-bfc5-fef411362bfb",
+          "name": "Dispose an AML alert (clear/escalate)",
+          "request": {
+            "name": "Dispose an AML alert (clear/escalate)",
+            "description": {},
+            "url": {
+              "path": [
+                "api",
+                "v1",
+                "aml",
+                ":matchId",
+                "dispose"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "string",
+                  "key": "matchId",
+                  "description": "(Required) "
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"disposition\": \"CLEARED\",\n  \"justification\": \"stringstringstringstringstringstringstringstringstring\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "id": "aca64e9b-a079-4268-ac6a-240041407207",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "v1",
+                    "aml",
+                    ":matchId",
+                    "dispose"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "string",
+                      "key": "matchId",
+                      "description": "(Required) "
+                    }
+                  ]
+                },
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"disposition\": \"CLEARED\",\n  \"justification\": \"stringstringstringstringstringstringstringstringstring\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/plain"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "id": "015c2fee-dfff-48c3-94a7-c656ce624a49",
+              "name": "Justification under 50 characters, or invalid disposition value",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "v1",
+                    "aml",
+                    ":matchId",
+                    "dispose"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "string",
+                      "key": "matchId",
+                      "description": "(Required) "
+                    }
+                  ]
+                },
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"disposition\": \"CLEARED\",\n  \"justification\": \"stringstringstringstringstringstringstringstringstring\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/plain"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "id": "d08df738-4f93-4487-aa56-5ed7f3180137",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "v1",
+                    "aml",
+                    ":matchId",
+                    "dispose"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "string",
+                      "key": "matchId",
+                      "description": "(Required) "
+                    }
+                  ]
+                },
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"disposition\": \"CLEARED\",\n  \"justification\": \"stringstringstringstringstringstringstringstringstring\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/plain"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "text"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "8660044b-95d6-4401-93b4-b394c89b96da",
+          "name": "Register customer for ongoing AML monitoring",
+          "request": {
+            "name": "Register customer for ongoing AML monitoring",
+            "description": {},
+            "url": {
+              "path": [
+                "api",
+                "v1",
+                "aml",
+                "monitor",
+                ":customerId"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "string",
+                  "key": "customerId",
+                  "description": "(Required) "
+                }
+              ]
+            },
+            "method": "POST"
+          },
+          "response": [
+            {
+              "id": "a292154c-8e38-46be-be88-0ddc1157b378",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "v1",
+                    "aml",
+                    "monitor",
+                    ":customerId"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "string",
+                      "key": "customerId",
+                      "description": "(Required) "
+                    }
+                  ]
+                },
+                "method": "POST",
+                "body": {}
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/plain"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "text"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "e6e66c74-4b30-4c34-8bbb-60e06db3e581",
+          "name": "Batch-classify AML screening matches per Scenario B4.2 — auto-clear false positives, auto-freeze true matches, queue ambiguous matches for review",
+          "request": {
+            "name": "Batch-classify AML screening matches per Scenario B4.2 — auto-clear false positives, auto-freeze true matches, queue ambiguous matches for review",
+            "description": {},
+            "url": {
+              "path": [
+                "api",
+                "v1",
+                "aml",
+                "batch-classify"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "method": "POST"
+          },
+          "response": [
+            {
+              "id": "6677c162-d16a-4c73-b250-0ac1dcb14b66",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "v1",
+                    "aml",
+                    "batch-classify"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "method": "POST",
+                "body": {}
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/plain"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "text"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "79fc5792-d02b-4245-a982-1b90c5608934",
+      "name": "risk",
+      "description": {
+        "content": "Risk scoring — retrieval and recalculation, including automatic EDD tier upgrade",
+        "type": "text/plain"
+      },
+      "item": [
+        {
+          "id": "51fd4262-1a21-4575-aa0d-b3fd1bae0f86",
+          "name": "Current risk score with factor breakdown",
+          "request": {
+            "name": "Current risk score with factor breakdown",
+            "description": {},
+            "url": {
+              "path": [
+                "api",
+                "v1",
+                "risk",
+                "customer",
+                ":customerId",
+                "score"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "string",
+                  "key": "customerId",
+                  "description": "(Required) "
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [
+            {
+              "id": "d36cc036-293f-4244-99e4-838262fbf213",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "v1",
+                    "risk",
+                    "customer",
+                    ":customerId",
+                    "score"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "string",
+                      "key": "customerId",
+                      "description": "(Required) "
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"customerId\": \"string\",\n  \"riskScore\": 4502.301581820293,\n  \"riskFactors\": {\n    \"key_0\": 4739.703213973929,\n    \"key_1\": 631.2194834393192\n  },\n  \"exceedsEddThreshold\": false\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "c18aa52e-8211-4118-8c26-4c18d1bac203",
+              "name": "Customer not found",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "v1",
+                    "risk",
+                    "customer",
+                    ":customerId",
+                    "score"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "string",
+                      "key": "customerId",
+                      "description": "(Required) "
+                    }
+                  ]
+                },
+                "method": "GET",
+                "body": {}
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/plain"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "text"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "4a5761b2-ceb1-4317-93c9-39ccf834c953",
+          "name": "Force risk score recalculation",
+          "request": {
+            "name": "Force risk score recalculation",
+            "description": {},
+            "url": {
+              "path": [
+                "api",
+                "v1",
+                "risk",
+                "customer",
+                ":customerId",
+                "recalculate"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "string",
+                  "key": "customerId",
+                  "description": "(Required) "
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kind\": \"DELTA_APPLICATION\",\n  \"factors\": {\n    \"productType\": 3.319831726097866,\n    \"transactionAnomaly\": 64.56126313716528,\n    \"jurisdictionalRisk\": 72.97802214824814,\n    \"pepStatus\": 92.04091548814465,\n    \"amlResults\": 25.538838952858743\n  },\n  \"deltas\": [\n    {\n      \"reason\": \"stringstring\",\n      \"points\": 3508.88756043959\n    },\n    {\n      \"reason\": \"stringstring\",\n      \"points\": 9992.549499662544\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "id": "a6345ba8-553e-4b51-b4db-8ed2d74c428e",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "v1",
+                    "risk",
+                    "customer",
+                    ":customerId",
+                    "recalculate"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "string",
+                      "key": "customerId",
+                      "description": "(Required) "
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"kind\": \"DELTA_APPLICATION\",\n  \"factors\": {\n    \"productType\": 76.57613067974277,\n    \"transactionAnomaly\": 88.74732709685497,\n    \"jurisdictionalRisk\": 85.17804538046292,\n    \"pepStatus\": 25.435151522681675,\n    \"amlResults\": 81.65622103343468\n  },\n  \"deltas\": [\n    {\n      \"reason\": \"stringstring\",\n      \"points\": 535.6289468664621\n    },\n    {\n      \"reason\": \"stringstring\",\n      \"points\": 672.3829927723312\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"previousScore\": 237.6636432400159,\n  \"newScore\": 3516.4039998620024,\n  \"tierUpgraded\": true,\n  \"previousTier\": \"string\",\n  \"newTier\": \"string\",\n  \"correlationId\": \"string\"\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "1f4b4e46-dfb0-44e7-a57d-e0b2244772b3",
+              "name": "Missing factors/deltas for the given kind",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "v1",
+                    "risk",
+                    "customer",
+                    ":customerId",
+                    "recalculate"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "string",
+                      "key": "customerId",
+                      "description": "(Required) "
+                    }
+                  ]
+                },
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"kind\": \"DELTA_APPLICATION\",\n  \"factors\": {\n    \"productType\": 76.57613067974277,\n    \"transactionAnomaly\": 88.74732709685497,\n    \"jurisdictionalRisk\": 85.17804538046292,\n    \"pepStatus\": 25.435151522681675,\n    \"amlResults\": 81.65622103343468\n  },\n  \"deltas\": [\n    {\n      \"reason\": \"stringstring\",\n      \"points\": 535.6289468664621\n    },\n    {\n      \"reason\": \"stringstring\",\n      \"points\": 672.3829927723312\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/plain"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "id": "b03baac3-6fc5-41b4-89f6-0c02601b9ba2",
+              "name": "Customer not found",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "v1",
+                    "risk",
+                    "customer",
+                    ":customerId",
+                    "recalculate"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "string",
+                      "key": "customerId",
+                      "description": "(Required) "
+                    }
+                  ]
+                },
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"kind\": \"DELTA_APPLICATION\",\n  \"factors\": {\n    \"productType\": 76.57613067974277,\n    \"transactionAnomaly\": 88.74732709685497,\n    \"jurisdictionalRisk\": 85.17804538046292,\n    \"pepStatus\": 25.435151522681675,\n    \"amlResults\": 81.65622103343468\n  },\n  \"deltas\": [\n    {\n      \"reason\": \"stringstring\",\n      \"points\": 535.6289468664621\n    },\n    {\n      \"reason\": \"stringstring\",\n      \"points\": 672.3829927723312\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/plain"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "text"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "a0d74b76-2c22-46ed-9500-5296a4984ef6",
+      "name": "data-erasure",
+      "description": {
+        "content": "DPDP Act Section 8(7) erasure requests",
+        "type": "text/plain"
+      },
+      "item": [
+        {
+          "id": "f6c362d1-430a-4384-9a00-b0f6c9a57ca3",
+          "name": "Submit data erasure request (DPDP Act in India, NDPA in Nigeria — per customer jurisdiction)",
+          "request": {
+            "name": "Submit data erasure request (DPDP Act in India, NDPA in Nigeria — per customer jurisdiction)",
+            "description": {},
+            "url": {
+              "path": [
+                "api",
+                "v1",
+                "data",
+                "erasure-request"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": \"string\",\n  \"hasActiveLoans\": false,\n  \"hasOpenInvestigations\": true,\n  \"hasPendingLitigation\": true,\n  \"relationshipEndDate\": \"1989-09-30T04:53:52.775Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "id": "f77e4c46-c69a-49f7-8e06-270da2be1fca",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "v1",
+                    "data",
+                    "erasure-request"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerId\": \"string\",\n  \"hasActiveLoans\": false,\n  \"hasOpenInvestigations\": true,\n  \"hasPendingLitigation\": true,\n  \"relationshipEndDate\": \"1989-09-30T04:53:52.775Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"requestId\": \"string\",\n  \"status\": \"string\",\n  \"legalHolds\": [\n    {\n      \"holdType\": \"string\",\n      \"reason\": \"string\",\n      \"expiryDate\": {}\n    },\n    {\n      \"holdType\": \"string\",\n      \"reason\": \"string\",\n      \"expiryDate\": {}\n    }\n  ],\n  \"eligibleDataCategories\": [\n    \"string\",\n    \"string\"\n  ],\n  \"retainedDataCategories\": [\n    \"string\",\n    \"string\"\n  ],\n  \"scheduledCompletionDate\": {},\n  \"customerResponse\": \"string\"\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "9218a88d-cd8f-4b85-9e4b-92eb2d7124d2",
+          "name": "Check erasure request status",
+          "request": {
+            "name": "Check erasure request status",
+            "description": {},
+            "url": {
+              "path": [
+                "api",
+                "v1",
+                "data",
+                "erasure-request",
+                ":requestId"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "string",
+                  "key": "requestId",
+                  "description": "(Required) "
+                }
+              ]
+            },
+            "method": "GET"
+          },
+          "response": [
+            {
+              "id": "fef3d5b0-4172-49ab-859d-8c289651f46f",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "v1",
+                    "data",
+                    "erasure-request",
+                    ":requestId"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "string",
+                      "key": "requestId",
+                      "description": "(Required) "
+                    }
+                  ]
+                },
+                "method": "GET",
+                "body": {}
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/plain"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "text"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "7c068c10-3a80-486a-9330-95c1612b38cd",
+      "name": "webhooks",
+      "description": {
+        "content": "Inbound vendor webhook callbacks (HMAC-authenticated, not JWT)",
+        "type": "text/plain"
+      },
+      "item": [
+        {
+          "id": "c2d768a3-4d70-4e7b-84d5-31e61f3688fc",
+          "name": "SigniVision session.completed/failed/expired webhook",
+          "request": {
+            "name": "SigniVision session.completed/failed/expired webhook",
+            "description": {},
+            "url": {
+              "path": [
+                "webhooks",
+                "v1",
+                "video-kyc",
+                "callback"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "method": "POST",
+            "auth": null
+          },
+          "response": [
+            {
+              "id": "99fafd41-1e5b-4f2a-80c7-604645ee9386",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "webhooks",
+                    "v1",
+                    "video-kyc",
+                    "callback"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "method": "POST",
+                "body": {}
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/plain"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "text"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "dedd8894-9b4c-4b0e-9127-04658b9af8f9",
+          "name": "GlobalWatch monitoring.new_match/list_updated webhook",
+          "request": {
+            "name": "GlobalWatch monitoring.new_match/list_updated webhook",
+            "description": {},
+            "url": {
+              "path": [
+                "webhooks",
+                "v1",
+                "aml",
+                "monitoring-alert"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "method": "POST",
+            "auth": null
+          },
+          "response": [
+            {
+              "id": "500a96d3-1af5-4ef6-a894-41432b0b9619",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "webhooks",
+                    "v1",
+                    "aml",
+                    "monitoring-alert"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "method": "POST",
+                "body": {}
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/plain"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "text"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "d3b11915-09be-44ad-8170-cfd88b812efd",
+          "name": "CERSAI upload.confirmed/rejected/record.updated webhook",
+          "request": {
+            "name": "CERSAI upload.confirmed/rejected/record.updated webhook",
+            "description": {
+              "content": "CKYC/CERSAI is a pure SOAP request/response system with no webhook model — CkycAdapter.handleCallback always reports processed:false. This route exists to match the spec's endpoint table but cannot currently act on CKYC upload status changes asynchronously; upload confirmation must be polled via the CKYC search operation instead.",
+              "type": "text/plain"
+            },
+            "url": {
+              "path": [
+                "webhooks",
+                "v1",
+                "ckyc",
+                "upload-status"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "method": "POST",
+            "auth": null
+          },
+          "response": [
+            {
+              "id": "9adaaa01-6f09-41cc-aeb8-838713708858",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "webhooks",
+                    "v1",
+                    "ckyc",
+                    "upload-status"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "method": "POST",
+                "body": {}
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/plain"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "text"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "b1bec067-ffd0-4990-8588-d5e7b4476df0",
+      "name": "audit",
+      "description": {
+        "content": "",
+        "type": "text/plain"
+      },
+      "item": [
+        {
+          "id": "bb2c0294-d810-477a-ad6c-1f7384da6525",
+          "name": "Audit trail for a customer (filterable)",
+          "request": {
+            "name": "Audit trail for a customer (filterable)",
+            "description": {},
+            "url": {
+              "path": [
+                "api",
+                "v1",
+                "audit",
+                "customer",
+                ":customerId"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "string",
+                  "key": "customerId",
+                  "description": "(Required) "
+                }
+              ]
+            },
+            "method": "GET"
+          },
+          "response": [
+            {
+              "id": "2a1f4df0-d327-4053-ba72-169a36013183",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "v1",
+                    "audit",
+                    "customer",
+                    ":customerId"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "string",
+                      "key": "customerId",
+                      "description": "(Required) "
+                    }
+                  ]
+                },
+                "method": "GET",
+                "body": {}
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/plain"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "text"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "4301fac0-2123-4891-9a65-77e9163cf849",
+          "name": "Verify hash chain integrity for a customer",
+          "request": {
+            "name": "Verify hash chain integrity for a customer",
+            "description": {},
+            "url": {
+              "path": [
+                "api",
+                "v1",
+                "audit",
+                "chain-verify",
+                ":customerId"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "string",
+                  "key": "customerId",
+                  "description": "(Required) "
+                }
+              ]
+            },
+            "method": "GET"
+          },
+          "response": [
+            {
+              "id": "fca509ca-0233-4c93-8899-8bb2c024d58e",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "v1",
+                    "audit",
+                    "chain-verify",
+                    ":customerId"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "string",
+                      "key": "customerId",
+                      "description": "(Required) "
+                    }
+                  ]
+                },
+                "method": "GET",
+                "body": {}
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/plain"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "text"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "1d7fd214-ca50-4c25-ac54-e2a96a4b1f2d",
+          "name": "Generate RBI inspection report for customer list",
+          "request": {
+            "name": "Generate RBI inspection report for customer list",
+            "description": {},
+            "url": {
+              "path": [
+                "api",
+                "v1",
+                "audit",
+                "report",
+                "rbi-inspection"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerIds\": [\n    \"string\",\n    \"string\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "id": "4900f777-2acb-4c11-a487-d979d144c078",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "v1",
+                    "audit",
+                    "report",
+                    "rbi-inspection"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerIds\": [\n    \"string\",\n    \"string\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/plain"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "text"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "1f8b1a6f-f127-42bd-a36f-f8e1f26142ef",
+          "name": "All verification steps attempted for a request, per Scenario B4.5",
+          "request": {
+            "name": "All verification steps attempted for a request, per Scenario B4.5",
+            "description": {},
+            "url": {
+              "path": [
+                "api",
+                "v1",
+                "audit",
+                "request",
+                ":requestId",
+                "steps"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "string",
+                  "key": "requestId",
+                  "description": "(Required) "
+                }
+              ]
+            },
+            "method": "GET"
+          },
+          "response": [
+            {
+              "id": "9c8cc49e-a2d9-4f9c-9b36-53a4ba3de6c3",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "v1",
+                    "audit",
+                    "request",
+                    ":requestId",
+                    "steps"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "string",
+                      "key": "requestId",
+                      "description": "(Required) "
+                    }
+                  ]
+                },
+                "method": "GET",
+                "body": {}
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/plain"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "text"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "d31d2a0e-9452-4931-8b82-b0289c5b3448",
+      "name": "health",
+      "description": {
+        "content": "",
+        "type": "text/plain"
+      },
+      "item": [
+        {
+          "id": "5615c78b-8406-4fc4-9db1-ca4ff3ef0698",
+          "name": "System health with vendor circuit-breaker states",
+          "request": {
+            "name": "System health with vendor circuit-breaker states",
+            "description": {},
+            "url": {
+              "path": [
+                "api",
+                "v1",
+                "health"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "method": "GET",
+            "auth": null
+          },
+          "response": [
+            {
+              "id": "0d2067bf-2853-4b68-9750-eb3286841ec6",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "v1",
+                    "health"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "method": "GET",
+                "body": {}
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/plain"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "text"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "2bebb832-f029-42c2-a5f7-236d3be4d86d",
+          "name": "Detailed health status per vendor adapter",
+          "request": {
+            "name": "Detailed health status per vendor adapter",
+            "description": {},
+            "url": {
+              "path": [
+                "api",
+                "v1",
+                "health",
+                "vendors"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "method": "GET",
+            "auth": null
+          },
+          "response": [
+            {
+              "id": "eff04017-0574-4ac6-8c90-ac2c9474a9d5",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "v1",
+                    "health",
+                    "vendors"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "method": "GET",
+                "body": {}
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/plain"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "text"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        }
+      ],
+      "event": []
+    }
+  ],
+  "event": [],
+  "variable": [
+    {
+      "type": "string",
+      "value": "/",
+      "key": "baseUrl"
+    }
+  ],
+  "info": {
+    "_postman_id": "7629f04c-9ff8-46d9-9dc9-dd3fcb7a2837",
+    "name": "KYC/AML Orchestration Service",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": {
+      "content": "BED-6D — Vendor-agnostic KYC/AML orchestration for QuickLend Financial Services. Implements RBI-aligned tiered KYC (Minimum/Full/EDD), envelope-encrypted document storage, and a tamper-evident audit trail. See /docs/architecture/ for diagrams and /docs/adr/ for design rationale.",
+      "type": "text/plain"
+    }
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{bearerToken}}",
+        "type": "string"
+      }
+    ]
+  }
+}

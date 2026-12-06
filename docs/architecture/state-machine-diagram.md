@@ -35,6 +35,10 @@ stateDiagram-v2
     EXPIRED --> [*]
 ```
 
+![state-machine-diagram](./state-machine-diagram.png)
+
+![state-machine-diagram](./state-machine-diagram.png)
+
 ## Guard Conditions
 
 Every transition validates a guard before executing (see `verification-state-machine.ts`'s `TRANSITIONS` table for the exact predicate). Examples:

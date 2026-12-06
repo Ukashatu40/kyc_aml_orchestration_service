@@ -113,4 +113,8 @@ erDiagram
     }
 ```
 
+![er-diagram](./er-diagram.png)
+
+![er-diagram](./er-diagram.png)
+
 Note: `AUDIT_EVENT.previous_event_hash` forms a chain per `customer_id`, not a formal foreign key — it references another `AUDIT_EVENT.event_hash`, verified at the application layer via `PrismaAuditEventRepository.verifyChainIntegrity()`, not enforced as a DB constraint (a self-referential hash chain isn't expressible as a standard FK).

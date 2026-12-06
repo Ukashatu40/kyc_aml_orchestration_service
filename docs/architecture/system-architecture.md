@@ -86,6 +86,8 @@ graph TB
     class VAL,STORE,AUDIT,DGL,CKYC,VKYC,AML,Factory,CB,DSS,ENC,KMS,AER,HashChain infraStyle
 ```
 
+![system-architecture](./system-architecture.png)
+
 ## Layer Responsibilities
 
 | Layer | Responsibility | Key Files |

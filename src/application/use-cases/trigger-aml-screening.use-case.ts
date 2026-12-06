@@ -4,6 +4,7 @@ import { AuditActorType } from '../../domain/entities/audit-event.entity';
 import { VendorType } from '../ports/kyc-vendor.port';
 import { AuditTrailPort } from '../ports/audit-trail.port';
 import { VendorAdapterFactory } from '../../infrastructure/vendors/vendor-adapter.factory';
+import { AmlMatchRepositoryPort } from './dispose-aml-alert.use-case';
 
 export class TriggerAmlScreeningCustomerNotFoundError extends Error {
   constructor(customerId: string) {
@@ -26,6 +27,16 @@ export interface TriggerAmlScreeningCommand {
 export interface TriggerAmlScreeningResult {
   screeningId: string;
   isAsync: boolean;
+  /** Number of matches now awaiting disposition in the review queue. */
+  matchCount: number;
+}
+
+interface VendorMatch {
+  matchedList: string;
+  matchedName: string;
+  matchConfidence: number;
+  matchedAttributes: Record<string, unknown>;
+  riskScore: number;
 }
 
 /**
@@ -40,6 +51,7 @@ export class TriggerAmlScreeningUseCase {
   constructor(
     private readonly vendorFactory: VendorAdapterFactory,
     private readonly auditTrail: AuditTrailPort,
+    private readonly amlMatchRepository?: AmlMatchRepositoryPort,
   ) {}
 
   async execute(command: TriggerAmlScreeningCommand): Promise<TriggerAmlScreeningResult> {
@@ -68,6 +80,33 @@ export class TriggerAmlScreeningUseCase {
       },
     });
 
-    return { screeningId: result.vendorReferenceId, isAsync: result.isAsync };
+    const matchCount = await this.persistMatches(command, result.vendorReferenceId, result.isAsync);
+    return { screeningId: result.vendorReferenceId, isAsync: result.isAsync, matchCount };
+  }
+
+  /** A synchronous screening's matches go straight into the review queue as PENDING. */
+  private async persistMatches(
+    command: TriggerAmlScreeningCommand,
+    screeningId: string,
+    isAsync: boolean,
+  ): Promise<number> {
+    if (!this.amlMatchRepository || isAsync) return 0;
+    const adapter = this.vendorFactory.getAdapter(VendorType.AML_SCREENING);
+    const fetched = await adapter.fetchResult(screeningId);
+    const matches = (fetched.normalisedData.matches ?? []) as VendorMatch[];
+    for (const match of matches) {
+      await this.amlMatchRepository.recordMatch({
+        matchId: randomUUID(),
+        customerId: command.customerId,
+        screeningKey: screeningId,
+        matchedName: match.matchedName,
+        matchedList: match.matchedList,
+        matchConfidence: match.matchConfidence,
+        riskScore: match.riskScore,
+        matchedAttributes: match.matchedAttributes,
+        disposition: 'PENDING',
+      });
+    }
+    return matches.length;
   }
 }

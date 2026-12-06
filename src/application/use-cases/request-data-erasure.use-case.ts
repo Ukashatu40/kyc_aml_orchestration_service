@@ -14,11 +14,26 @@ import { TimerService } from '../workflow-engine/timer.service';
 import { TimerType } from '../ports/timer-repository.port';
 import { AnonymisationService } from '../../domain/data-erasure/anonymisation.service';
 import { NotFoundError } from '../../application/errors/not-found.error';
+import { ValidationError } from '../../application/errors/validation.error';
 
 export class DataErasureCustomerNotFoundError extends NotFoundError {
   constructor(customerId: string) {
     super(`No customer found with ID ${customerId}`);
     this.name = 'DataErasureCustomerNotFoundError';
+  }
+}
+
+export class ErasureRequestNotFoundError extends NotFoundError {
+  constructor(requestId: string) {
+    super(`No erasure request found with ID ${requestId}`);
+    this.name = 'ErasureRequestNotFoundError';
+  }
+}
+
+export class ErasureRequestAlreadyProcessedError extends ValidationError {
+  constructor(requestId: string, status: string) {
+    super(`Erasure request ${requestId} has already been processed (status ${status})`);
+    this.name = 'ErasureRequestAlreadyProcessedError';
   }
 }
 
@@ -29,6 +44,8 @@ export interface RequestDataErasureCommand {
   hasActiveLoans: boolean;
   hasOpenInvestigations: boolean;
   hasPendingLitigation: boolean;
+  /** Execute a request a customer already lodged (status RECEIVED) instead of opening a new one. */
+  existingRequestId?: string;
   actorId: string;
   actorType: AuditActorType;
   correlationId: string;
@@ -45,7 +62,8 @@ export interface RequestDataErasureResult {
 }
 
 /**
- * Handles a DPDP Act Section 8(7) erasure request per the layered-erasure
+ * Handles a DPDP Act Section 8(7) (India) or NDPA Section 37 (Nigeria) erasure
+ * request, per the customer's jurisdiction, using the layered-erasure
  * approach (C1.5): evaluate every active legal hold, categorise data
  * accordingly, execute what's immediately eligible, schedule what isn't,
  * and generate a transparent customer-facing explanation. Reproduces the
@@ -78,23 +96,37 @@ export class RequestDataErasureUseCase {
     const customer = await this.customerRepository.findById(command.customerId);
     if (!customer) throw new DataErasureCustomerNotFoundError(command.customerId);
 
-    const requestId = randomUUID();
-    const requestDate = new Date();
-
-    await this.auditTrail.recordEvent({
-      customerId: command.customerId,
-      eventType: 'DataErasureRequested',
-      actorType: command.actorType,
-      actorId: command.actorId,
-      correlationId: command.correlationId,
-      eventPayload: { requestId, requestorId: command.requestorId },
-    });
+    let requestId: string;
+    let requestDate: Date;
+    if (command.existingRequestId) {
+      const existing = await this.erasureRepository.findById(command.existingRequestId);
+      if (!existing || existing.customerId !== command.customerId) {
+        throw new ErasureRequestNotFoundError(command.existingRequestId);
+      }
+      if (existing.status !== 'RECEIVED') {
+        throw new ErasureRequestAlreadyProcessedError(existing.requestId, existing.status);
+      }
+      requestId = existing.requestId;
+      requestDate = existing.requestDate;
+    } else {
+      requestId = randomUUID();
+      requestDate = new Date();
+      await this.auditTrail.recordEvent({
+        customerId: command.customerId,
+        eventType: 'DataErasureRequested',
+        actorType: command.actorType,
+        actorId: command.actorId,
+        correlationId: command.correlationId,
+        eventPayload: { requestId, requestorId: command.requestorId },
+      });
+    }
 
     const holdContext: LegalHoldContext = {
       relationshipEndDate: command.relationshipEndDate,
       hasActiveLoans: command.hasActiveLoans,
       hasOpenInvestigations: command.hasOpenInvestigations,
       hasPendingLitigation: command.hasPendingLitigation,
+      jurisdiction: customer.jurisdiction,
     };
     const holds = this.legalHoldEvaluator.evaluate(holdContext, requestDate);
     const { eligibleForErasure, retainedUnderHold } = categoriseDataForErasure(holds);
@@ -183,8 +215,9 @@ export class RequestDataErasureUseCase {
   ): string {
     if (holds.length === 0) {
       return (
-        'Your request has been completed. All personal data associated with your account has been ' +
-        'permanently and irreversibly anonymised, as no active legal retention obligation applies.'
+        'Your request has been completed. Your name and date of birth have been irreversibly ' +
+        'anonymised, because no legal retention obligation applies to your account. Documents and ' +
+        'the audit trail are not removed by this process.'
       );
     }
 
@@ -194,8 +227,8 @@ export class RequestDataErasureUseCase {
       : 'The remaining data will be scheduled for erasure once the applicable hold(s) are lifted (e.g. loan closure, investigation conclusion).';
 
     return (
-      `We have anonymised the following categories of your data, which are not subject to any legal retention requirement: ` +
-      `${eligible.join(', ')}. ` +
+      `The following categories are not subject to any legal retention requirement and are eligible for erasure: ` +
+      `${eligible.join(', ')}. This service holds no data in these categories, so there was nothing to be anonymised. ` +
       `The following categories remain retained under active legal obligation(s) — ${holdReasons} — ` +
       `and could not be erased at this time: ${retained.join(', ')}. ` +
       `${scheduleText} ` +

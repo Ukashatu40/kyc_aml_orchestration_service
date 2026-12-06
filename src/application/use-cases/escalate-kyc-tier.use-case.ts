@@ -1,5 +1,6 @@
 // src/application/use-cases/escalate-kyc-tier.use-case.ts
 import { KycTier } from '../../domain/value-objects/kyc-tier.enum';
+import { isTierUpgrade } from '../../domain/value-objects/tier-order';
 import { AuditActorType } from '../../domain/entities/audit-event.entity';
 import { VerificationRequestRepositoryPort } from '../ports/verification-request-repository.port';
 import { CustomerRepositoryPort } from '../ports/customer-repository.port';
@@ -22,8 +23,6 @@ export class InvalidEscalationTargetError extends ValidationError {
     this.name = 'InvalidEscalationTargetError';
   }
 }
-
-const TIER_ORDER = [KycTier.MINIMUM, KycTier.FULL, KycTier.EDD];
 
 export interface EscalateKycTierCommand {
   requestId: string;
@@ -57,15 +56,15 @@ export class EscalateKycTierUseCase {
     if (!request) throw new EscalationRequestNotFoundError(command.requestId);
 
     const props = request.toProps();
-    if (TIER_ORDER.indexOf(command.targetTier) <= TIER_ORDER.indexOf(props.tier)) {
-      throw new InvalidEscalationTargetError(props.tier, command.targetTier);
-    }
-
     const customer = await this.customerRepository.findById(props.customerId);
     if (!customer) throw new EscalationRequestNotFoundError(command.requestId);
 
+    if (!isTierUpgrade(props.tier, command.targetTier, customer.jurisdiction)) {
+      throw new InvalidEscalationTargetError(props.tier, command.targetTier);
+    }
+
     const previousTier = props.tier;
-    if (TIER_ORDER.indexOf(command.targetTier) > TIER_ORDER.indexOf(customer.kycTier)) {
+    if (isTierUpgrade(customer.kycTier, command.targetTier, customer.jurisdiction)) {
       customer.upgradeTier(command.targetTier);
       await this.customerRepository.save(customer);
     }

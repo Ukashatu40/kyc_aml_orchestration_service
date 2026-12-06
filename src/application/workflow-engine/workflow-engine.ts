@@ -1,4 +1,5 @@
 // src/application/workflow-engine/workflow-engine.ts
+import { VendorNormalisedError } from '../ports/internal-error';
 import { WorkflowConfigYaml, WorkflowStepYaml } from './workflow-config.schema';
 import { evaluateGuardExpression } from './guard-expression.evaluator';
 import {
@@ -77,6 +78,10 @@ export class WorkflowEngine {
       allStepsSucceeded: allStepsSucceeded && !awaitingManualStep && !awaitingCallback,
       awaitingManualStep,
       awaitingCallback,
+      retryable:
+        !allStepsSucceeded &&
+        stepResults.some((r) => !r.succeeded) &&
+        stepResults.filter((r) => !r.succeeded).every((r) => r.retryableFailure === true),
       stepResults,
     };
   }
@@ -177,6 +182,8 @@ export class WorkflowEngine {
         skipped: false,
         isManualStep: false,
         error: err instanceof Error ? err.message : String(err),
+        retryableFailure: err instanceof VendorNormalisedError && err.retryable,
+        errorCode: err instanceof VendorNormalisedError ? err.vendorErrorCode : undefined,
       };
     }
   }

@@ -19,20 +19,21 @@ class InMemoryCustomerRepositoryForTest implements CustomerRepositoryPort {
     this.customers.set(customer.customerId, customer);
   }
 
-  async save(customer: Customer): Promise<void> {
+  save(customer: Customer): Promise<void> {
     this.customers.set(customer.customerId, customer);
+    return Promise.resolve();
   }
-  async findById(customerId: string): Promise<Customer | null> {
-    return this.customers.get(customerId) ?? null;
+  findById(customerId: string): Promise<Customer | null> {
+    return Promise.resolve(this.customers.get(customerId) ?? null);
   }
-  async findByExternalId(): Promise<Customer | null> {
-    return null;
+  findByExternalId(): Promise<Customer | null> {
+    return Promise.resolve(null);
   }
-  async findByCkycKin(): Promise<Customer | null> {
-    return null;
+  findByCkycKin(): Promise<Customer | null> {
+    return Promise.resolve(null);
   }
-  async findDueForReVerification(): Promise<Customer[]> {
-    return [];
+  findDueForReVerification(): Promise<Customer[]> {
+    return Promise.resolve([]);
   }
 }
 

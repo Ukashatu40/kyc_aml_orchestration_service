@@ -15,7 +15,11 @@ import { createStateMachineSideEffectHandler } from '../workflow-engine/state-ma
 import { CustomerRepositoryPort } from '../ports/customer-repository.port';
 import { AuditTrailPort } from '../ports/audit-trail.port';
 import { NotificationPort } from '../ports/notification.port';
-import { StrPreparationTaskPort } from '../ports/str-preparation-task.port';
+import {
+  REPORTING_AUTHORITY_BY_JURISDICTION,
+  StrPreparationTaskPort,
+} from '../ports/str-preparation-task.port';
+import { Jurisdiction } from '../../domain/value-objects/jurisdiction.enum';
 import { AmlMatchRepositoryPort } from './dispose-aml-alert.use-case';
 
 export interface AmlBatchMatchInput {
@@ -104,6 +108,21 @@ export class ClassifyAmlBatchUseCase {
       correlationId: command.correlationId,
     };
 
+    // Persist the match before acting on it so every classified match —
+    // including the ambiguous ones awaiting a human — is visible in the
+    // review queue and can be looked up when it is later disposed.
+    await this.amlMatchRepository.recordMatch({
+      matchId: match.matchId,
+      customerId: match.customerId,
+      screeningKey: `batch:${command.correlationId}`,
+      matchedName: match.matchedName,
+      matchedList: match.matchedList,
+      matchConfidence: match.matchConfidencePercent,
+      riskScore: Math.round(match.matchConfidencePercent),
+      matchedAttributes: {},
+      disposition: classification === 'AMBIGUOUS' ? 'UNDER_REVIEW' : 'PENDING',
+    });
+
     if (classification === 'FALSE_POSITIVE') {
       const justification = buildFalsePositiveJustification(match.matchConfidencePercent);
       await this.amlMatchRepository.saveDisposition({
@@ -137,12 +156,18 @@ export class ClassifyAmlBatchUseCase {
     if (classification === 'TRUE_MATCH') {
       await this.freezeAccount(match.customerId, command);
 
+      // A match referencing a customer not in this repository falls back to
+      // India's FIU-IND, matching this use case's pre-Nigeria behaviour.
+      const customer = await this.customerRepository.findById(match.customerId);
+      const jurisdiction = customer?.jurisdiction ?? Jurisdiction.INDIA;
+
       const task = await this.strTaskPort.createTask({
         matchId: match.matchId,
         customerId: match.customerId,
         matchedName: match.matchedName,
         matchConfidence: match.matchConfidencePercent,
         matchedList: match.matchedList,
+        reportingAuthority: REPORTING_AUTHORITY_BY_JURISDICTION[jurisdiction],
       });
       await this.auditTrail.recordEvent({
         customerId: match.customerId,

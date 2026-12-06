@@ -20,18 +20,17 @@ export interface VendorHealthDetail {
 export interface SystemHealthReport {
   status: HealthStatus;
   timestamp: string;
+  /** 'simulated' when vendors are in-process stand-ins; 'placeholder' when real vendor transports are not built (calls fail). Never 'live' — no real integrations exist. */
+  vendorMode: string;
   dependencies: {
     database: DependencyHealth;
     vendors: Record<string, VendorHealthDetail>;
   };
 }
 
-const ALL_VENDOR_TYPES = [
-  VendorType.DIGILOCKER,
-  VendorType.CKYC,
-  VendorType.VIDEO_KYC,
-  VendorType.AML_SCREENING,
-];
+// Derived from the enum, not a hand-maintained list: a newly added vendor
+// (as BVN and NIN were) must never be silently absent from health output.
+const ALL_VENDOR_TYPES: VendorType[] = Object.values(VendorType);
 
 /**
  * Per the spec's Health Check Design (p.50): HEALTHY = all dependencies
@@ -44,6 +43,7 @@ export class GetSystemHealthUseCase {
   constructor(
     private readonly prisma: PrismaService,
     private readonly vendorFactory: VendorAdapterFactory,
+    private readonly vendorMode: string = 'placeholder',
   ) {}
 
   async execute(): Promise<SystemHealthReport> {
@@ -63,6 +63,7 @@ export class GetSystemHealthUseCase {
     return {
       status,
       timestamp: new Date().toISOString(),
+      vendorMode: this.vendorMode,
       dependencies: { database, vendors },
     };
   }

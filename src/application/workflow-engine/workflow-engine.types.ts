@@ -20,6 +20,10 @@ export interface StepExecutionResult {
   awaitingCallback?: boolean; // NEW — true when an async vendor step (e.g. video KYC) has been initiated but not yet completed via webhook
   vendorResult?: VendorVerificationResult;
   error?: string;
+  /** True when the step failed for a transient vendor reason (outage, rate limit, open circuit) that a later attempt may clear; false for permanent/validation failures and for steps that simply returned an unsuccessful result. */
+  retryableFailure?: boolean;
+  /** Normalised vendor error code (e.g. 'circuit-open', 'bvn-not-found') when the failure was a VendorNormalisedError. */
+  errorCode?: string;
 }
 
 export interface WorkflowExecutionResult {
@@ -27,6 +31,8 @@ export interface WorkflowExecutionResult {
   allStepsSucceeded: boolean;
   awaitingManualStep: boolean;
   awaitingCallback: boolean; // NEW
+  /** A step failed, and every failed step failed transiently — the request should wait for the vendor, not be rejected. */
+  retryable: boolean;
   stepResults: StepExecutionResult[];
 }
 

@@ -14,7 +14,7 @@ import { VerificationRequestRepositoryPort } from '../ports/verification-request
 import { KycTier } from '../../domain/value-objects/kyc-tier.enum';
 import { VerificationStatus } from '../../domain/value-objects/verification-status.enum';
 import { RiskScore } from '../../domain/value-objects/risk-score.vo';
-import { VendorType } from '../ports/kyc-vendor.port';
+import { KycVendorPort, VendorType, WebhookPayload } from '../ports/kyc-vendor.port';
 import { it, expect, describe } from '@jest/globals';
 import { InMemoryVerificationStepRepository } from '../../infrastructure/persistence/in-memory-verification-step-repository';
 
@@ -23,20 +23,21 @@ class FakeCustomerRepo implements CustomerRepositoryPort {
   seed(c: Customer) {
     this.map.set(c.customerId, c);
   }
-  async save(c: Customer) {
+  save(c: Customer) {
     this.map.set(c.customerId, c);
+    return Promise.resolve();
   }
-  async findById(id: string) {
-    return this.map.get(id) ?? null;
+  findById(id: string) {
+    return Promise.resolve(this.map.get(id) ?? null);
   }
-  async findByExternalId() {
-    return null;
+  findByExternalId() {
+    return Promise.resolve(null);
   }
-  async findByCkycKin() {
-    return null;
+  findByCkycKin() {
+    return Promise.resolve(null);
   }
-  async findDueForReVerification() {
-    return [];
+  findDueForReVerification() {
+    return Promise.resolve([]);
   }
 }
 
@@ -45,17 +46,18 @@ class FakeRequestRepo implements VerificationRequestRepositoryPort {
   seed(r: VerificationRequest) {
     this.map.set(r.requestId, r);
   }
-  async save(r: VerificationRequest) {
+  save(r: VerificationRequest) {
     this.map.set(r.requestId, r);
+    return Promise.resolve();
   }
-  async findById(id: string) {
-    return this.map.get(id) ?? null;
+  findById(id: string) {
+    return Promise.resolve(this.map.get(id) ?? null);
   }
-  async findLatestForCustomer() {
-    return null;
+  findLatestForCustomer() {
+    return Promise.resolve(null);
   }
-  async findExpiring() {
-    return [];
+  findExpiring() {
+    return Promise.resolve([]);
   }
 }
 
@@ -97,6 +99,15 @@ function makeRequest(): VerificationRequest {
   });
 }
 
+const minimalPayload: WebhookPayload = {
+  vendorType: VendorType.VIDEO_KYC,
+  eventId: 'evt-001',
+  eventType: 'unknown',
+  signature: '',
+  rawBody: Buffer.from('{}'),
+  headers: {},
+};
+
 function makeConfigProvider(): WorkflowConfigProvider {
   return {
     getConfig: () => ({
@@ -126,20 +137,18 @@ function makeConfigProvider(): WorkflowConfigProvider {
 function makeUseCase(deps: {
   customerRepo: FakeCustomerRepo;
   requestRepo: FakeRequestRepo;
-  videoKycAdapter?: any;
-  amlAdapter?: any;
+  videoKycAdapter?: Partial<KycVendorPort>;
+  amlAdapter?: Partial<KycVendorPort>;
   timerRepo?: InMemoryTimerRepository;
 }) {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-  const videoKyc = deps.videoKycAdapter ?? {
+  const videoKyc: Partial<KycVendorPort> = deps.videoKycAdapter ?? {
     handleCallback: jest.fn().mockResolvedValue({
       processed: true,
       wasDuplicate: false,
       result: { vendorReferenceId: 'sess-1', success: true, normalisedData: {} },
     }),
   };
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-  const aml = deps.amlAdapter ?? {
+  const aml: Partial<KycVendorPort> = deps.amlAdapter ?? {
     initiateVerification: jest
       .fn()
       .mockResolvedValue({ vendorReferenceId: 'ref-2', isAsync: false }),
@@ -173,7 +182,7 @@ describe('ProcessWebhookUseCase', () => {
       useCase.execute({
         vendorType: VendorType.VIDEO_KYC,
         requestId: 'nonexistent',
-        payload: {} as any,
+        payload: minimalPayload,
         actorId: 'x',
         correlationId: 'y',
       }),
@@ -192,7 +201,7 @@ describe('ProcessWebhookUseCase', () => {
     const result = await useCase.execute({
       vendorType: VendorType.VIDEO_KYC,
       requestId: 'req-001',
-      payload: {} as any,
+      payload: minimalPayload,
       actorId: 'x',
       correlationId: 'y',
     });
@@ -211,7 +220,7 @@ describe('ProcessWebhookUseCase', () => {
     const result = await useCase.execute({
       vendorType: VendorType.VIDEO_KYC,
       requestId: 'req-001',
-      payload: {} as any,
+      payload: minimalPayload,
       actorId: 'system',
       correlationId: 'corr-001',
     });
@@ -262,7 +271,7 @@ describe('ProcessWebhookUseCase', () => {
     const result = await useCase.execute({
       vendorType: VendorType.VIDEO_KYC,
       requestId: 'req-001',
-      payload: {} as any,
+      payload: minimalPayload,
       actorId: 'system',
       correlationId: 'corr-001',
     });
@@ -290,7 +299,7 @@ describe('ProcessWebhookUseCase', () => {
     const result = await useCase.execute({
       vendorType: VendorType.VIDEO_KYC,
       requestId: 'req-001',
-      payload: {} as any,
+      payload: minimalPayload,
       actorId: 'system',
       correlationId: 'corr-001',
     });
@@ -312,7 +321,7 @@ describe('ProcessWebhookUseCase', () => {
     await useCase.execute({
       vendorType: VendorType.VIDEO_KYC,
       requestId: 'req-001',
-      payload: {} as any,
+      payload: minimalPayload,
       actorId: 'system',
       correlationId: 'corr-001',
     });
@@ -329,7 +338,7 @@ describe('ProcessWebhookUseCase', () => {
     await useCase.execute({
       vendorType: VendorType.VIDEO_KYC,
       requestId: 'req-001',
-      payload: {} as any,
+      payload: minimalPayload,
       actorId: 'system',
       correlationId: 'corr-001',
     });

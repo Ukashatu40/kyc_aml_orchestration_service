@@ -1,10 +1,11 @@
 // src/application/use-cases/initiate-kyc.use-case.ts
 import { randomUUID } from 'crypto';
 import { KycTier } from '../../domain/value-objects/kyc-tier.enum';
+import { isTierUpgrade } from '../../domain/value-objects/tier-order';
 import { VerificationStatus } from '../../domain/value-objects/verification-status.enum';
 import { AuditActorType } from '../../domain/entities/audit-event.entity';
 import { VerificationRequest } from '../../domain/entities/verification-request.entity';
-import { TierSelector, TierSelectionContext } from '../../domain/strategies/tier-selector';
+import { TierSelector } from '../../domain/strategies/tier-selector';
 import {
   VerificationEvent,
   VerificationStateMachine,
@@ -17,6 +18,12 @@ import { AuditTrailPort } from '../ports/audit-trail.port';
 import { NotificationPort } from '../ports/notification.port';
 import { NotFoundError } from '../../application/errors/not-found.error';
 import { MetricsRegistry } from '../../infrastructure/monitoring/metrics.registry';
+import { Customer } from '../../domain/entities/customer.entity';
+import { Jurisdiction } from '../../domain/value-objects/jurisdiction.enum';
+import { CbnTierSelector } from '../../domain/strategies/cbn-tier-selector';
+import { CustomerIdentityPort } from '../ports/customer-identity.port';
+import { VerificationRunner } from '../workflow-engine/verification-runner';
+import { ValidationError } from '../errors/validation.error';
 
 export class CustomerNotFoundError extends NotFoundError {
   constructor(customerId: string) {
@@ -41,7 +48,7 @@ export interface InitiateKycResult {
   status: VerificationStatus;
 }
 
-/** Provides the loaded WorkflowConfigYaml for a tier — injected so tests don't touch the filesystem; production wiring points this at loadWorkflowConfig against config/workflows/*.yml, cached at bootstrap. */
+/** Provides the loaded WorkflowConfigYaml for a tier — injected so tests don't touch the filesystem; production wiring (shared-infrastructure.module.ts) delegates to each tier's VerificationStrategy.getWorkflowConfig(), which loads and caches config/workflows/*.yml. */
 export interface WorkflowConfigProvider {
   getConfig(tier: KycTier): WorkflowConfigYaml;
 }
@@ -63,6 +70,9 @@ export class InitiateKycUseCase {
     private readonly workflowConfigProvider: WorkflowConfigProvider,
     private readonly tierSelector: TierSelector = new TierSelector(),
     private readonly metrics?: MetricsRegistry,
+    private readonly identityReader?: CustomerIdentityPort,
+    private readonly runner?: VerificationRunner,
+    private readonly cbnTierSelector: CbnTierSelector = new CbnTierSelector(),
   ) {}
 
   async execute(command: InitiateKycCommand): Promise<InitiateKycResult> {
@@ -71,12 +81,7 @@ export class InitiateKycUseCase {
       throw new CustomerNotFoundError(command.customerId);
     }
 
-    const tierContext: TierSelectionContext = {
-      loanAmountInr: command.loanAmountInr,
-      isPep: command.isPep,
-      isHighRiskJurisdiction: command.isHighRiskJurisdiction,
-    };
-    const tier = this.tierSelector.selectTier(tierContext);
+    const tier = await this.selectTier(customer, command);
     const config = this.workflowConfigProvider.getConfig(tier);
 
     this.metrics?.kycInitiationTotal.inc({ tier, product_type: 'unspecified' });
@@ -114,6 +119,9 @@ export class InitiateKycUseCase {
     });
 
     const hasDocumentSteps = config.requiredDocuments.length > 0;
+    if (!hasDocumentSteps) {
+      return this.verifyWithoutDocuments(request, customer, tier, config, stateMachine, command);
+    }
     await stateMachine.apply(VerificationEvent.DOCS_REQUESTED, {
       workflowHasDocumentSteps: hasDocumentSteps,
     });
@@ -132,8 +140,7 @@ export class InitiateKycUseCase {
     });
     await this.requestRepository.save(persistedRequest);
 
-    const tierOrder = [KycTier.MINIMUM, KycTier.FULL, KycTier.EDD];
-    if (tierOrder.indexOf(tier) > tierOrder.indexOf(customer.kycTier)) {
+    if (isTierUpgrade(customer.kycTier, tier, customer.jurisdiction)) {
       customer.upgradeTier(tier);
     }
     customer.transitionStatus(finalStatus);
@@ -142,5 +149,63 @@ export class InitiateKycUseCase {
     return { requestId, tier, status: finalStatus };
   }
 
-  /** Customer.upgradeTier throws on a same-or-backward move; a brand-new customer at MINIMUM (the Customer entity's typical initial state) upgrading to MINIMUM again would hit that guard. This keeps the call a no-op in that specific case without weakening the entity's own invariant. */
+  /**
+   * India: loan amount / PEP / jurisdiction risk (TierSelector). Nigeria: CBN
+   * Tiered KYC, driven by which identity numbers are on file — BVN or NIN
+   * gives Tier 1, both give Tier 2, a PEP is always Tier 3. Address-driven
+   * Tier 3 is reached by escalation once an address has been verified, so
+   * `addressVerified` is false at initiation.
+   */
+  private async selectTier(customer: Customer, command: InitiateKycCommand): Promise<KycTier> {
+    if (customer.jurisdiction !== Jurisdiction.NIGERIA) {
+      return this.tierSelector.selectTier({
+        loanAmountInr: command.loanAmountInr,
+        isPep: command.isPep,
+        isHighRiskJurisdiction: command.isHighRiskJurisdiction,
+      });
+    }
+    if (!this.identityReader) {
+      throw new ValidationError('Nigerian onboarding requires an identity reader to be configured');
+    }
+    const identity = await this.identityReader.read(customer);
+    try {
+      return this.cbnTierSelector.selectTier({
+        bvnVerified: Boolean(identity.bvn),
+        ninVerified: Boolean(identity.nin),
+        addressVerified: false,
+        isPep: command.isPep,
+      });
+    } catch {
+      throw new ValidationError('A Nigerian customer needs a BVN or NIN on file to be onboarded');
+    }
+  }
+
+  /** Tiers with no required documents (CBN Tier 1/2) have nothing to wait for: verification starts now. */
+  private async verifyWithoutDocuments(
+    request: VerificationRequest,
+    customer: Customer,
+    tier: KycTier,
+    config: WorkflowConfigYaml,
+    stateMachine: VerificationStateMachine,
+    command: InitiateKycCommand,
+  ): Promise<InitiateKycResult> {
+    if (!this.runner) {
+      throw new ValidationError('This tier verifies immediately and needs a verification runner');
+    }
+    if (isTierUpgrade(customer.kycTier, tier, customer.jurisdiction)) {
+      customer.upgradeTier(tier);
+    }
+    // Persist INITIATED first so a failure during verification leaves a
+    // resumable request on record rather than audit events for nothing.
+    await this.runner.persist(request, customer, stateMachine.getCurrentState());
+    const outcome = await this.runner.run({
+      request,
+      customer,
+      config,
+      machine: stateMachine,
+      startGuard: { workflowHasNoDocumentSteps: true },
+    });
+    void command;
+    return { requestId: request.requestId, tier, status: outcome.status };
+  }
 }

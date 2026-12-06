@@ -1,5 +1,4 @@
 // src/application/use-cases/get-kyc-history.use-case.ts
-import { AuditTrailPort } from '../ports/audit-trail.port';
 
 /**
  * Thin wrapper over AuditTrailPort.recordEvent's read-side counterpart.
@@ -20,6 +19,12 @@ export class GetKycHistoryUseCase {
 
   async execute(customerId: string) {
     const events = await this.auditRepository.findByCustomer(customerId);
-    return { customerId, events };
+    // AuditEvent instances would serialise as { props: {...} }; return their plain data.
+    const plain = events.map((e) =>
+      typeof (e as { toProps?: unknown }).toProps === 'function'
+        ? (e as { toProps: () => unknown }).toProps()
+        : e,
+    );
+    return { customerId, events: plain };
   }
 }

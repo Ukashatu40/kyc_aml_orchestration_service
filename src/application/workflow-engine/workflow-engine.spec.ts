@@ -43,9 +43,9 @@ describe('WorkflowEngine', () => {
     it('executes steps in ascending order', async () => {
       const callOrder: string[] = [];
       const executor: WorkflowStepExecutor = {
-        executeVendorStep: jest.fn(async (step: WorkflowStepYaml) => {
+        executeVendorStep: jest.fn((step: WorkflowStepYaml) => {
           callOrder.push(step.stepName);
-          return { vendorReferenceId: 'x', success: true, normalisedData: {} };
+          return Promise.resolve({ vendorReferenceId: 'x', success: true, normalisedData: {} });
         }),
       };
       const engine = new WorkflowEngine(executor);
@@ -163,11 +163,10 @@ describe('WorkflowEngine', () => {
 
   describe('conditional execution (guard expressions)', () => {
     it('skips a step whose guard expression evaluates to false', async () => {
-      const executor: WorkflowStepExecutor = {
-        executeVendorStep: jest
-          .fn()
-          .mockResolvedValue({ vendorReferenceId: 'x', success: true, normalisedData: {} }),
-      };
+      const executeVendorStep = jest
+        .fn()
+        .mockResolvedValue({ vendorReferenceId: 'x', success: true, normalisedData: {} });
+      const executor: WorkflowStepExecutor = { executeVendorStep };
       const engine = new WorkflowEngine(executor);
       const config = makeConfig([makeStep({ order: 1, guardExpression: 'skipMe' })]);
       const result = await engine.executeWorkflow(
@@ -175,20 +174,19 @@ describe('WorkflowEngine', () => {
         makeContext({ flags: { skipMe: false } }),
       );
       expect(result.stepResults[0].skipped).toBe(true);
-      expect(executor.executeVendorStep).not.toHaveBeenCalled();
+      expect(executeVendorStep).not.toHaveBeenCalled();
     });
 
     it('runs a step whose guard expression evaluates to true', async () => {
-      const executor: WorkflowStepExecutor = {
-        executeVendorStep: jest
-          .fn()
-          .mockResolvedValue({ vendorReferenceId: 'x', success: true, normalisedData: {} }),
-      };
+      const executeVendorStep = jest
+        .fn()
+        .mockResolvedValue({ vendorReferenceId: 'x', success: true, normalisedData: {} });
+      const executor: WorkflowStepExecutor = { executeVendorStep };
       const engine = new WorkflowEngine(executor);
       const config = makeConfig([makeStep({ order: 1, guardExpression: 'runMe' })]);
       const result = await engine.executeWorkflow(config, makeContext({ flags: { runMe: true } }));
       expect(result.stepResults[0].skipped).toBe(false);
-      expect(executor.executeVendorStep).toHaveBeenCalledTimes(1);
+      expect(executeVendorStep).toHaveBeenCalledTimes(1);
     });
 
     it('a skipped step does not count as a failure', async () => {
@@ -211,15 +209,15 @@ describe('WorkflowEngine', () => {
 
     it('CKYC search setting ckycRecordFound correctly guards the subsequent Digilocker fetch step', async () => {
       const executor: WorkflowStepExecutor = {
-        executeVendorStep: jest.fn(async (step: WorkflowStepYaml) => {
+        executeVendorStep: jest.fn((step: WorkflowStepYaml) => {
           if (step.stepName === 'ckyc-search') {
-            return {
+            return Promise.resolve({
               vendorReferenceId: 'x',
               success: true,
               normalisedData: { source: 'CKYC_EXISTING_RECORD' },
-            };
+            });
           }
-          return { vendorReferenceId: 'x', success: true, normalisedData: {} };
+          return Promise.resolve({ vendorReferenceId: 'x', success: true, normalisedData: {} });
         }),
       };
       const engine = new WorkflowEngine(executor);
@@ -299,15 +297,15 @@ describe('WorkflowEngine', () => {
 
     it('completes a FULL-shaped workflow with a parallel group and a conditional CKYC upload', async () => {
       const executor: WorkflowStepExecutor = {
-        executeVendorStep: jest.fn(async (step: WorkflowStepYaml) => {
+        executeVendorStep: jest.fn((step: WorkflowStepYaml) => {
           if (step.stepName === 'ckyc-search') {
-            return {
+            return Promise.resolve({
               vendorReferenceId: 'x',
               success: true,
               normalisedData: { source: 'CKYC_FRESH_UPLOAD' },
-            };
+            });
           }
-          return { vendorReferenceId: 'x', success: true, normalisedData: {} };
+          return Promise.resolve({ vendorReferenceId: 'x', success: true, normalisedData: {} });
         }),
       };
       const engine = new WorkflowEngine(executor);

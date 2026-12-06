@@ -1,5 +1,6 @@
 // src/application/use-cases/recalculate-risk-score.use-case.ts
 import { KycTier } from '../../domain/value-objects/kyc-tier.enum';
+import { highestTier } from '../../domain/value-objects/tier-order';
 import { AuditActorType } from '../../domain/entities/audit-event.entity';
 import {
   RiskDelta,
@@ -112,9 +113,11 @@ export class RecalculateRiskScoreUseCase {
     let tierUpgraded = false;
     let newTier = previousTier;
 
-    if (newScore.exceedsEddThreshold() && previousTier !== KycTier.EDD) {
-      customer.upgradeTier(KycTier.EDD);
-      newTier = KycTier.EDD;
+    // The enhanced-due-diligence rung differs by jurisdiction (EDD / CBN Tier 3).
+    const eddTier = highestTier(customer.jurisdiction);
+    if (newScore.exceedsEddThreshold() && previousTier !== eddTier) {
+      customer.upgradeTier(eddTier);
+      newTier = eddTier;
       tierUpgraded = true;
 
       await this.auditTrail.recordEvent({
@@ -125,7 +128,7 @@ export class RecalculateRiskScoreUseCase {
         correlationId: command.correlationId,
         eventPayload: {
           previousTier,
-          newTier: KycTier.EDD,
+          newTier: eddTier,
           triggeringScore: newScore.getValue(),
           eddThreshold: newScore.getValue(), // documents the score that caused the crossing
           justification:

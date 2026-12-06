@@ -3,6 +3,7 @@ import { NotFoundError } from '../../application/errors/not-found.error';
 import { AuditActorType } from '../../domain/entities/audit-event.entity';
 import { AuditTrailPort } from '../ports/audit-trail.port';
 import { ValidationError } from '../../application/errors/validation.error';
+import { Page, PageQuery } from '../ports/pagination';
 
 export const MIN_JUSTIFICATION_LENGTH = 50;
 
@@ -25,14 +26,38 @@ export class InvalidDispositionError extends ValidationError {
 
 export type AlertDisposition = 'CLEARED' | 'ESCALATED';
 
-/** Minimal shape this use case needs from an AML match/screening repository — the concrete Prisma-backed implementation (AmlMatchRepository) is Day 6+ scope; this port keeps the use case testable today. */
+export type MatchDisposition = 'PENDING' | 'CLEARED' | 'ESCALATED' | 'UNDER_REVIEW';
+
+export interface StoredAmlMatch {
+  matchId: string;
+  customerId: string;
+  matchedName: string;
+  matchedList: string;
+  matchConfidence: number;
+  riskScore: number;
+  disposition: MatchDisposition;
+  dispositionBy: string | null;
+  dispositionAt: Date | null;
+  createdAt: Date;
+}
+
+export interface NewAmlMatch {
+  matchId: string;
+  customerId: string;
+  /** Groups matches from one screening run under a single parent screening record. */
+  screeningKey: string;
+  matchedName: string;
+  matchedList: string;
+  matchConfidence: number;
+  riskScore: number;
+  matchedAttributes: Record<string, unknown>;
+  disposition: MatchDisposition;
+}
+
+/** Everything the AML use cases need from match storage: record, look up, dispose, and list the review queue. */
 export interface AmlMatchRepositoryPort {
-  findMatchById(matchId: string): Promise<{
-    matchId: string;
-    customerId: string;
-    matchedName: string;
-    matchConfidence: number;
-  } | null>;
+  recordMatch(match: NewAmlMatch): Promise<void>;
+  findMatchById(matchId: string): Promise<StoredAmlMatch | null>;
   saveDisposition(params: {
     matchId: string;
     disposition: AlertDisposition;
@@ -40,6 +65,7 @@ export interface AmlMatchRepositoryPort {
     justification: string;
     dispositionAt: Date;
   }): Promise<void>;
+  listMatches(query: PageQuery & { disposition?: MatchDisposition }): Promise<Page<StoredAmlMatch>>;
 }
 
 export interface DisposeAmlAlertCommand {

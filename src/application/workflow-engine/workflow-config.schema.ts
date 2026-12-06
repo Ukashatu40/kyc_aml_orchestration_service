@@ -16,6 +16,8 @@ export interface RetryPolicyYaml {
 export interface WorkflowStepYaml {
   stepName: string;
   vendorType: VendorType | null;
+  /** Documents this step verifies. The executor makes one vendor call per type; a step without it makes a single call. */
+  documentTypes?: DocumentType[];
   order: number;
   parallelGroup: string | null;
   guardExpression: string | null;

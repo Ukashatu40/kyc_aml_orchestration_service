@@ -1,22 +1,24 @@
 // src/application/use-cases/get-system-health.use-case.spec.ts
 import { GetSystemHealthUseCase } from './get-system-health.use-case';
 import { VendorType } from '../ports/kyc-vendor.port';
+import { PrismaService } from '../../infrastructure/persistence/prisma.service';
+import { VendorAdapterFactory } from '../../infrastructure/vendors/vendor-adapter.factory';
 import { it, describe, expect } from '@jest/globals';
 
-function makePrisma(dbUp = true) {
+function makePrisma(dbUp = true): PrismaService {
   return {
     $queryRaw: dbUp
       ? jest.fn().mockResolvedValue([{ '?column?': 1 }])
       : jest.fn().mockRejectedValue(new Error('down')),
-  } as any;
+  } as unknown as PrismaService;
 }
 
 function makeVendorFactory(
   overrides: {
     isEnabled?: (t: VendorType) => boolean;
-    getAdapter?: (t: VendorType) => any;
+    getAdapter?: (t: VendorType) => unknown;
   } = {},
-) {
+): VendorAdapterFactory {
   return {
     isEnabled: overrides.isEnabled ?? (() => true),
     getAdapter:
@@ -26,7 +28,7 @@ function makeVendorFactory(
           .fn()
           .mockResolvedValue({ vendorType: type, isHealthy: true, circuitBreakerState: 'CLOSED' }),
       })),
-  } as any;
+  } as unknown as VendorAdapterFactory;
 }
 
 describe('GetSystemHealthUseCase', () => {
@@ -81,7 +83,7 @@ describe('GetSystemHealthUseCase', () => {
     const useCase = new GetSystemHealthUseCase(makePrisma(true), makeVendorFactory());
     const vendors = await useCase.executeVendorsOnly();
     expect(Object.keys(vendors)).toEqual(
-      expect.arrayContaining(['digilocker', 'ckyc', 'video_kyc', 'aml_screening']),
+      expect.arrayContaining(['digilocker', 'ckyc', 'video_kyc', 'aml_screening', 'bvn', 'nin']),
     );
   });
 
@@ -92,7 +94,7 @@ describe('GetSystemHealthUseCase', () => {
         throw new Error('Missing required environment variable X');
       }),
       getCircuitBreaker: jest.fn().mockReturnValue({ getState: () => 'CLOSED' }),
-    } as any;
+    } as unknown as VendorAdapterFactory;
     const useCase = new GetSystemHealthUseCase(makePrisma(true), factory);
     const report = await useCase.execute();
     expect(report.dependencies.vendors.digilocker.status).toBe('DOWN');

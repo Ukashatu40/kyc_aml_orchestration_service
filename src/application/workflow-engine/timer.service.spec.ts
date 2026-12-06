@@ -255,9 +255,7 @@ describe('TimerService', () => {
       });
       const laterTime = new Date(now.getTime() + 49 * 60 * 60 * 1000);
 
-      const failingHandler = jest.fn(async () => {
-        throw new Error('audit write failed');
-      });
+      const failingHandler = jest.fn(() => Promise.reject(new Error('audit write failed')));
       await expect(service.pollAndFireDue(failingHandler, laterTime)).rejects.toThrow(
         'audit write failed',
       );

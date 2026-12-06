@@ -7,6 +7,7 @@ import { Customer } from '../../domain/entities/customer.entity';
 import { CustomerRepositoryPort } from '../ports/customer-repository.port';
 import { AmlMatchRepositoryPort } from './dispose-aml-alert.use-case';
 import { KycTier } from '../../domain/value-objects/kyc-tier.enum';
+import { Jurisdiction } from '../../domain/value-objects/jurisdiction.enum';
 import { VerificationStatus } from '../../domain/value-objects/verification-status.enum';
 import { RiskScore } from '../../domain/value-objects/risk-score.vo';
 import { AuditActorType } from '../../domain/entities/audit-event.entity';
@@ -17,30 +18,40 @@ class FakeCustomerRepo implements CustomerRepositoryPort {
   seed(c: Customer) {
     this.map.set(c.customerId, c);
   }
-  async save(c: Customer) {
+  save(c: Customer) {
     this.map.set(c.customerId, c);
+    return Promise.resolve();
   }
-  async findById(id: string) {
-    return this.map.get(id) ?? null;
+  findById(id: string) {
+    return Promise.resolve(this.map.get(id) ?? null);
   }
-  async findByExternalId() {
-    return null;
+  findByExternalId() {
+    return Promise.resolve(null);
   }
-  async findByCkycKin() {
-    return null;
+  findByCkycKin() {
+    return Promise.resolve(null);
   }
-  async findDueForReVerification() {
-    return [];
+  findDueForReVerification() {
+    return Promise.resolve([]);
   }
 }
 
 class FakeAmlMatchRepo implements AmlMatchRepositoryPort {
   public dispositions: unknown[] = [];
-  async findMatchById() {
-    return null;
+  public recorded: Array<{ matchId: string; disposition: string }> = [];
+  findMatchById() {
+    return Promise.resolve(null);
   }
-  async saveDisposition(params: unknown) {
+  recordMatch(match: { matchId: string; disposition: string }) {
+    this.recorded.push(match);
+    return Promise.resolve();
+  }
+  listMatches() {
+    return Promise.resolve({ items: [], page: 1, pageSize: 25, total: 0 });
+  }
+  saveDisposition(params: unknown) {
     this.dispositions.push(params);
+    return Promise.resolve();
   }
 }
 
@@ -379,6 +390,42 @@ describe('ClassifyAmlBatchUseCase', () => {
           .getEventsForCustomer('c3')
           .some((e) => e.toProps().eventType === 'AmlAlertUnderReview'),
       ).toBe(true);
+    });
+  });
+
+  describe('STR reporting authority by jurisdiction', () => {
+    it.each([
+      [Jurisdiction.INDIA, 'FIU-IND'],
+      [Jurisdiction.NIGERIA, 'NFIU'],
+    ])("files a %s customer's STR task with %s", async (jurisdiction, expectedAuthority) => {
+      const customerRepo = new FakeCustomerRepo();
+      customerRepo.seed(
+        Customer.create({
+          ...makeCustomer('cust-j').toProps(),
+          jurisdiction,
+        }),
+      );
+      const strRepo = new InMemoryStrPreparationTaskRepository();
+      const useCase = new ClassifyAmlBatchUseCase(
+        customerRepo,
+        new FakeAmlMatchRepo(),
+        new InMemoryAuditTrail(),
+        new InMemoryNotification(),
+        strRepo,
+      );
+      await useCase.execute({
+        matches: [
+          {
+            matchId: 'm-j',
+            customerId: 'cust-j',
+            matchedName: 'X',
+            matchedList: 'UNSC',
+            matchConfidencePercent: 96,
+          },
+        ],
+        ...actorFields,
+      });
+      expect(strRepo.findAll()[0].reportingAuthority).toBe(expectedAuthority);
     });
   });
 });

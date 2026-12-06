@@ -11,17 +11,18 @@ class FakeRepo implements VerificationRequestRepositoryPort {
   seed(r: VerificationRequest) {
     this.map.set(r.requestId, r);
   }
-  async save(r: VerificationRequest) {
+  save(r: VerificationRequest) {
     this.map.set(r.requestId, r);
+    return Promise.resolve();
   }
-  async findById(id: string) {
-    return this.map.get(id) ?? null;
+  findById(id: string) {
+    return Promise.resolve(this.map.get(id) ?? null);
   }
-  async findLatestForCustomer() {
-    return null;
+  findLatestForCustomer() {
+    return Promise.resolve(null);
   }
-  async findExpiring() {
-    return [];
+  findExpiring() {
+    return Promise.resolve([]);
   }
 }
 

@@ -1,5 +1,6 @@
 // src/application/use-cases/dispose-aml-alert.use-case.spec.ts
 import {
+  AlertDisposition,
   AmlMatchNotFoundError,
   AmlMatchRepositoryPort,
   DisposeAmlAlertUseCase,
@@ -20,11 +21,31 @@ class FakeAmlMatchRepo implements AmlMatchRepositoryPort {
   seed(m: { matchId: string; customerId: string; matchedName: string; matchConfidence: number }) {
     this.matches.set(m.matchId, m);
   }
-  async findMatchById(matchId: string) {
-    return this.matches.get(matchId) ?? null;
+  findMatchById(matchId: string) {
+    const m = this.matches.get(matchId);
+    return Promise.resolve(
+      m
+        ? {
+            ...m,
+            matchedList: 'UNSC',
+            riskScore: 50,
+            disposition: 'PENDING' as const,
+            dispositionBy: null,
+            dispositionAt: null,
+            createdAt: new Date(),
+          }
+        : null,
+    );
   }
-  async saveDisposition(params: unknown) {
+  recordMatch() {
+    return Promise.resolve();
+  }
+  listMatches() {
+    return Promise.resolve({ items: [], page: 1, pageSize: 25, total: 0 });
+  }
+  saveDisposition(params: unknown) {
     this.dispositions.push(params);
+    return Promise.resolve();
   }
 }
 
@@ -88,7 +109,7 @@ describe('DisposeAmlAlertUseCase', () => {
     await expect(
       useCase.execute({
         matchId: 'match-001',
-        disposition: 'MAYBE' as any,
+        disposition: 'MAYBE' as unknown as AlertDisposition,
         justification: validJustification,
         ...actorFields,
       }),

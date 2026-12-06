@@ -1,4 +1,6 @@
 // src/application/use-cases/upload-kyc-document.use-case.spec.ts
+import { VerificationRunner } from '../workflow-engine/verification-runner';
+import { CustomerIdentityPort } from '../ports/customer-identity.port';
 import {
   UploadDocumentCustomerNotFoundError,
   UploadKycDocumentUseCase,
@@ -24,7 +26,7 @@ import { VerificationStatus } from '../../domain/value-objects/verification-stat
 import { RiskScore } from '../../domain/value-objects/risk-score.vo';
 import { AuditActorType } from '../../domain/entities/audit-event.entity';
 import { DocumentType } from '../../domain/value-objects/document-type.enum';
-import { VendorType } from '../ports/kyc-vendor.port';
+import { KycVendorPort, VendorType } from '../ports/kyc-vendor.port';
 import { expect, describe, it } from '@jest/globals';
 import { InMemoryVerificationStepRepository } from '../../infrastructure/persistence/in-memory-verification-step-repository';
 
@@ -33,20 +35,21 @@ class FakeCustomerRepo implements CustomerRepositoryPort {
   seed(c: Customer) {
     this.map.set(c.customerId, c);
   }
-  async save(c: Customer) {
+  save(c: Customer) {
     this.map.set(c.customerId, c);
+    return Promise.resolve();
   }
-  async findById(id: string) {
-    return this.map.get(id) ?? null;
+  findById(id: string) {
+    return Promise.resolve(this.map.get(id) ?? null);
   }
-  async findByExternalId() {
-    return null;
+  findByExternalId() {
+    return Promise.resolve(null);
   }
-  async findByCkycKin() {
-    return null;
+  findByCkycKin() {
+    return Promise.resolve(null);
   }
-  async findDueForReVerification() {
-    return [];
+  findDueForReVerification() {
+    return Promise.resolve([]);
   }
 }
 
@@ -55,17 +58,18 @@ class FakeRequestRepo implements VerificationRequestRepositoryPort {
   seed(r: VerificationRequest) {
     this.map.set(r.requestId, r);
   }
-  async save(r: VerificationRequest) {
+  save(r: VerificationRequest) {
     this.map.set(r.requestId, r);
+    return Promise.resolve();
   }
-  async findById(id: string) {
-    return this.map.get(id) ?? null;
+  findById(id: string) {
+    return Promise.resolve(this.map.get(id) ?? null);
   }
-  async findLatestForCustomer() {
-    return null;
+  findLatestForCustomer() {
+    return Promise.resolve(null);
   }
-  async findExpiring() {
-    return [];
+  findExpiring() {
+    return Promise.resolve([]);
   }
 }
 
@@ -141,9 +145,10 @@ function makeConfigProvider(): WorkflowConfigProvider {
   };
 }
 
-function makeVendorFactory(overrides: { digilocker?: any; aml?: any } = {}): VendorAdapterFactory {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-  const digilocker = overrides.digilocker ?? {
+function makeVendorFactory(
+  overrides: { digilocker?: Partial<KycVendorPort>; aml?: Partial<KycVendorPort> } = {},
+): VendorAdapterFactory {
+  const digilocker: Partial<KycVendorPort> = overrides.digilocker ?? {
     initiateVerification: jest
       .fn()
       .mockResolvedValue({ vendorReferenceId: 'ref-1', isAsync: false }),
@@ -151,8 +156,7 @@ function makeVendorFactory(overrides: { digilocker?: any; aml?: any } = {}): Ven
       .fn()
       .mockResolvedValue({ vendorReferenceId: 'ref-1', success: true, normalisedData: {} }),
   };
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-  const aml = overrides.aml ?? {
+  const aml: Partial<KycVendorPort> = overrides.aml ?? {
     initiateVerification: jest
       .fn()
       .mockResolvedValue({ vendorReferenceId: 'ref-2', isAsync: false }),
@@ -163,6 +167,27 @@ function makeVendorFactory(overrides: { digilocker?: any; aml?: any } = {}): Ven
   return {
     getAdapter: jest.fn((type: VendorType) => (type === VendorType.DIGILOCKER ? digilocker : aml)),
   } as unknown as VendorAdapterFactory;
+}
+
+function makeRunner(
+  customerRepo: FakeCustomerRepo,
+  requestRepo: FakeRequestRepo,
+  vendorFactory: VendorAdapterFactory,
+  timerService: TimerService,
+): VerificationRunner {
+  const identityReader: CustomerIdentityPort = {
+    read: () => Promise.resolve({ fullName: 'Test Customer', dateOfBirth: '1990-01-01' }),
+  };
+  return new VerificationRunner(
+    customerRepo,
+    requestRepo,
+    new InMemoryAuditTrail(),
+    new InMemoryNotification(),
+    vendorFactory,
+    timerService,
+    new InMemoryVerificationStepRepository(),
+    identityReader,
+  );
 }
 
 function makeUseCase(deps: {
@@ -184,12 +209,13 @@ function makeUseCase(deps: {
     deps.requestRepo,
     documentRepo,
     storage,
-    new InMemoryAuditTrail(),
-    new InMemoryNotification(),
     makeConfigProvider(),
-    deps.vendorFactory ?? makeVendorFactory(),
-    timerService,
-    new InMemoryVerificationStepRepository(),
+    makeRunner(
+      deps.customerRepo,
+      deps.requestRepo,
+      deps.vendorFactory ?? makeVendorFactory(),
+      timerService,
+    ),
   );
 }
 
@@ -223,12 +249,27 @@ describe('UploadKycDocumentUseCase', () => {
     await expect(
       useCase.execute({
         requestId: 'req-001',
-        customerId: 'nonexistent',
+        customerId: 'cust-001', // the request's owner — but no such customer record exists
         documentType: DocumentType.AADHAAR,
         fileBytes: Buffer.from('x'),
         ...actorFields,
       }),
     ).rejects.toBeInstanceOf(UploadDocumentCustomerNotFoundError);
+  });
+
+  it('rejects an upload whose customerId does not match the request owner', async () => {
+    const requestRepo = new FakeRequestRepo();
+    requestRepo.seed(makeRequest());
+    const useCase = makeUseCase({ customerRepo: new FakeCustomerRepo(), requestRepo });
+    await expect(
+      useCase.execute({
+        requestId: 'req-001',
+        customerId: 'someone-else',
+        documentType: DocumentType.AADHAAR,
+        fileBytes: Buffer.from('x'),
+        ...actorFields,
+      }),
+    ).rejects.toThrow(/does not match/);
   });
 
   it('uploads the document and transitions to DOCUMENTS_RECEIVED without running the workflow when mandatory docs are still missing', async () => {
@@ -257,12 +298,13 @@ describe('UploadKycDocumentUseCase', () => {
       requestRepo,
       documentRepo,
       storage,
-      new InMemoryAuditTrail(),
-      new InMemoryNotification(),
       configProvider,
-      makeVendorFactory(),
-      new TimerService(new InMemoryTimerRepository()),
-      new InMemoryVerificationStepRepository(),
+      makeRunner(
+        customerRepo,
+        requestRepo,
+        makeVendorFactory(),
+        new TimerService(new InMemoryTimerRepository()),
+      ),
     );
     const result = await useCase.execute({
       requestId: 'req-001',
@@ -272,7 +314,8 @@ describe('UploadKycDocumentUseCase', () => {
       ...actorFields,
     });
     expect(result.allRequiredDocumentsPresent).toBe(false);
-    expect(result.requestStatus).toBe(VerificationStatus.DOCUMENTS_RECEIVED);
+    // Stays in DOCUMENTS_PENDING until the last required document arrives.
+    expect(result.requestStatus).toBe(VerificationStatus.DOCUMENTS_PENDING);
   });
 
   it('runs the full workflow and reaches VERIFIED when all mandatory documents are present and every vendor step succeeds', async () => {
@@ -364,12 +407,8 @@ describe('UploadKycDocumentUseCase', () => {
       requestRepo,
       documentRepo,
       storage,
-      new InMemoryAuditTrail(),
-      new InMemoryNotification(),
       configProvider,
-      vendorFactory,
-      new TimerService(timerRepo),
-      new InMemoryVerificationStepRepository(),
+      makeRunner(customerRepo, requestRepo, vendorFactory, new TimerService(timerRepo)),
     );
     const result = await useCase.execute({
       requestId: 'req-001',

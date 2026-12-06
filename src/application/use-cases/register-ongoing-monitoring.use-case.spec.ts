@@ -2,6 +2,7 @@
 import { RegisterOngoingMonitoringUseCase } from './register-ongoing-monitoring.use-case';
 import { InMemoryAuditTrail } from '../../infrastructure/audit/in-memory-audit-trail';
 import { AuditActorType } from '../../domain/entities/audit-event.entity';
+import { VendorAdapterFactory } from '../../infrastructure/vendors/vendor-adapter.factory';
 import { expect, describe, it } from '@jest/globals';
 
 describe('RegisterOngoingMonitoringUseCase', () => {
@@ -10,7 +11,7 @@ describe('RegisterOngoingMonitoringUseCase', () => {
       getAdapter: jest.fn().mockReturnValue({
         registerOngoingMonitoring: jest.fn().mockResolvedValue({ monitoringWebhookId: 'mon-001' }),
       }),
-    } as any;
+    } as unknown as VendorAdapterFactory;
     const useCase = new RegisterOngoingMonitoringUseCase(factory, new InMemoryAuditTrail());
     const result = await useCase.execute({
       customerId: 'cust-001',
@@ -26,7 +27,7 @@ describe('RegisterOngoingMonitoringUseCase', () => {
       getAdapter: jest.fn().mockReturnValue({
         registerOngoingMonitoring: jest.fn().mockResolvedValue({ monitoringWebhookId: 'mon-002' }),
       }),
-    } as any;
+    } as unknown as VendorAdapterFactory;
     const auditTrail = new InMemoryAuditTrail();
     const useCase = new RegisterOngoingMonitoringUseCase(factory, auditTrail);
     await useCase.execute({

@@ -2,10 +2,11 @@
 import { TriggerAmlScreeningUseCase } from './trigger-aml-screening.use-case';
 import { InMemoryAuditTrail } from '../../infrastructure/audit/in-memory-audit-trail';
 import { VendorAdapterFactory } from '../../infrastructure/vendors/vendor-adapter.factory';
+import { VendorInitiationResult } from '../ports/kyc-vendor.port';
 import { AuditActorType } from '../../domain/entities/audit-event.entity';
 import { expect, describe, it } from '@jest/globals';
 
-function makeVendorFactory(initiateResult: any) {
+function makeVendorFactory(initiateResult: VendorInitiationResult) {
   return {
     getAdapter: jest
       .fn()
@@ -47,7 +48,12 @@ describe('TriggerAmlScreeningUseCase', () => {
   });
 
   it('defaults screeningType to COMBINED when not specified', async () => {
-    const factory = makeVendorFactory({ vendorReferenceId: 'scr-003', isAsync: false });
+    const initiateVerification = jest
+      .fn()
+      .mockResolvedValue({ vendorReferenceId: 'scr-003', isAsync: false });
+    const factory = {
+      getAdapter: jest.fn().mockReturnValue({ initiateVerification }),
+    } as unknown as VendorAdapterFactory;
     const useCase = new TriggerAmlScreeningUseCase(factory, new InMemoryAuditTrail());
     await useCase.execute({
       customerId: 'cust-001',
@@ -55,8 +61,7 @@ describe('TriggerAmlScreeningUseCase', () => {
       dateOfBirth: '1990-01-01',
       ...actorFields,
     });
-    const adapter = (factory.getAdapter as jest.Mock).mock.results[0].value;
-    expect(adapter.initiateVerification).toHaveBeenCalledWith(
+    expect(initiateVerification).toHaveBeenCalledWith(
       expect.objectContaining({ metadata: expect.objectContaining({ screeningType: 'COMBINED' }) }),
     );
   });

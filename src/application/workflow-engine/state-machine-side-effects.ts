@@ -53,6 +53,8 @@ export function createStateMachineSideEffectHandler(
       'callback.rcvd',
       'all.passed',
       'step.failed',
+      'manual.approved',
+      'manual.rejected',
     ]);
     if (notifyingEvents.has(params.event)) {
       await notifications.send({

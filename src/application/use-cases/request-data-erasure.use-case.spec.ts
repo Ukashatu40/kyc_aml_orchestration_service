@@ -22,20 +22,21 @@ class FakeCustomerRepo implements CustomerRepositoryPort {
   seed(c: Customer) {
     this.map.set(c.customerId, c);
   }
-  async save(c: Customer) {
+  save(c: Customer) {
     this.map.set(c.customerId, c);
+    return Promise.resolve();
   }
-  async findById(id: string) {
-    return this.map.get(id) ?? null;
+  findById(id: string) {
+    return Promise.resolve(this.map.get(id) ?? null);
   }
-  async findByExternalId() {
-    return null;
+  findByExternalId() {
+    return Promise.resolve(null);
   }
-  async findByCkycKin() {
-    return null;
+  findByCkycKin() {
+    return Promise.resolve(null);
   }
-  async findDueForReVerification() {
-    return [];
+  findDueForReVerification() {
+    return Promise.resolve([]);
   }
 }
 

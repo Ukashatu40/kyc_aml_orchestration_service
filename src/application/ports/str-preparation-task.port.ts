@@ -1,16 +1,28 @@
 // src/application/ports/str-preparation-task.port.ts
+import { Jurisdiction } from '../../domain/value-objects/jurisdiction.enum';
+
+/** The Financial Intelligence Unit an STR is ultimately filed with — India's FIU-IND or Nigeria's NFIU. */
+export type ReportingAuthority = 'FIU-IND' | 'NFIU';
+
+export const REPORTING_AUTHORITY_BY_JURISDICTION: Record<Jurisdiction, ReportingAuthority> = {
+  [Jurisdiction.INDIA]: 'FIU-IND',
+  [Jurisdiction.NIGERIA]: 'NFIU',
+};
+
 export interface StrTaskParams {
   matchId: string;
   customerId: string;
   matchedName: string;
   matchConfidence: number;
   matchedList: string;
+  reportingAuthority: ReportingAuthority;
 }
 
 export interface StrPreparationTask {
   taskId: string;
   matchId: string;
   customerId: string;
+  reportingAuthority: ReportingAuthority;
   createdAt: Date;
   status: 'PENDING_XML_GENERATION';
 }

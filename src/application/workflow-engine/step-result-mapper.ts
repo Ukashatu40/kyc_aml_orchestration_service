@@ -30,7 +30,12 @@ export function mapStepResultsToRecords(
       startedAt: result.skipped ? null : now,
       completedAt: result.skipped || result.awaitingCallback ? null : now,
       retryCount: 0,
-      errorCode: result.error ?? result.vendorResult?.vendorErrorCode ?? null,
+      // Prefer the normalised code; fall back to a truncated message so an
+      // unexpected exception can't dump an arbitrarily long raw string into the row.
+      errorCode:
+        result.errorCode ??
+        result.vendorResult?.vendorErrorCode ??
+        (result.error ? result.error.slice(0, 200) : null),
     };
   });
 }

@@ -1,6 +1,7 @@
 // src/application/ports/data-erasure-repository.port.ts
 import { LegalHold } from '../../domain/data-erasure/legal-hold-evaluator';
 import { DataCategory } from '../../domain/data-erasure/data-category';
+import { Page, PageQuery } from './pagination';
 
 export type ErasureStatus =
   'RECEIVED' | 'EVALUATING' | 'PARTIALLY_EXECUTED' | 'SCHEDULED' | 'COMPLETED' | 'REJECTED';
@@ -22,4 +23,7 @@ export interface DataErasureRequestRecord {
 export interface DataErasureRepositoryPort {
   save(record: DataErasureRequestRecord): Promise<void>;
   findById(requestId: string): Promise<DataErasureRequestRecord | null>;
+  list(
+    query: PageQuery & { status?: ErasureStatus; customerId?: string },
+  ): Promise<Page<DataErasureRequestRecord>>;
 }

@@ -2,33 +2,15 @@
 import { AuditActorType } from '../../domain/entities/audit-event.entity';
 import { DocumentType } from '../../domain/value-objects/document-type.enum';
 import { VerificationStatus } from '../../domain/value-objects/verification-status.enum';
-import { VerificationRequest } from '../../domain/entities/verification-request.entity';
-import {
-  VerificationEvent,
-  VerificationStateMachine,
-} from '../../domain/state-machine/verification-state-machine';
-import { WorkflowConfigYaml } from '../workflow-engine/workflow-config.schema';
-import { WorkflowEngine } from '../workflow-engine/workflow-engine';
-import { WorkflowExecutionResult } from '../workflow-engine/workflow-engine.types';
-import { VendorStepExecutor } from '../workflow-engine/vendor-step.executor';
-import { createStateMachineSideEffectHandler } from '../workflow-engine/state-machine-side-effects';
-import { TimerService } from '../workflow-engine/timer.service';
-import { TimerType } from '../ports/timer-repository.port';
+import { VerificationEvent } from '../../domain/state-machine/verification-state-machine';
+import { VerificationRunner } from '../workflow-engine/verification-runner';
 import { CustomerRepositoryPort } from '../ports/customer-repository.port';
 import { VerificationRequestRepositoryPort } from '../ports/verification-request-repository.port';
 import { DocumentRepositoryPort } from '../ports/document-repository.port';
-import { AuditTrailPort } from '../ports/audit-trail.port';
-import { NotificationPort } from '../ports/notification.port';
-import {
-  DocumentStorageService,
-  ActorContext,
-} from '../../infrastructure/storage/document-storage.service';
-import { VendorAdapterFactory } from '../../infrastructure/vendors/vendor-adapter.factory';
+import { DocumentStorageService } from '../../infrastructure/storage/document-storage.service';
 import { WorkflowConfigProvider } from './initiate-kyc.use-case';
 import { NotFoundError } from '../../application/errors/not-found.error';
-import { mapStepResultsToRecords } from '../workflow-engine/step-result-mapper';
-import { VerificationStepRepositoryPort } from '../ports/verification-step-repository.port';
-import { MetricsRegistry } from '../../infrastructure/monitoring/metrics.registry';
+import { ValidationError } from '../../application/errors/validation.error';
 
 export class VerificationRequestNotFoundError extends NotFoundError {
   constructor(requestId: string) {
@@ -49,6 +31,8 @@ export interface UploadKycDocumentCommand {
   customerId: string;
   documentType: DocumentType;
   fileBytes: Buffer;
+  /** Set for customer-role callers: the only customer whose requests they may touch. */
+  scopeToCustomerId?: string;
   actorId: string;
   actorType: AuditActorType;
   correlationId: string;
@@ -66,27 +50,36 @@ export class UploadKycDocumentUseCase {
     private readonly requestRepository: VerificationRequestRepositoryPort,
     private readonly documentRepository: DocumentRepositoryPort,
     private readonly documentStorageService: DocumentStorageService,
-    private readonly auditTrail: AuditTrailPort,
-    private readonly notifications: NotificationPort,
     private readonly workflowConfigProvider: WorkflowConfigProvider,
-    private readonly vendorFactory: VendorAdapterFactory,
-    private readonly timerService: TimerService,
-    private readonly stepRepository: VerificationStepRepositoryPort,
-    private readonly metrics?: MetricsRegistry,
+    private readonly runner: VerificationRunner,
   ) {}
 
   async execute(command: UploadKycDocumentCommand): Promise<UploadKycDocumentResult> {
     const request = await this.requestRepository.findById(command.requestId);
     if (!request) throw new VerificationRequestNotFoundError(command.requestId);
+    const ownerId = request.toProps().customerId;
+    if (command.scopeToCustomerId && ownerId !== command.scopeToCustomerId) {
+      throw new VerificationRequestNotFoundError(command.requestId);
+    }
+    if (command.customerId !== ownerId) {
+      throw new ValidationError('customerId does not match the verification request');
+    }
 
     const customer = await this.customerRepository.findById(command.customerId);
     if (!customer) throw new UploadDocumentCustomerNotFoundError(command.customerId);
 
-    const actor: ActorContext = {
+    const actor = {
       actorType: command.actorType,
       actorId: command.actorId,
       correlationId: command.correlationId,
     };
+    const machine = this.runner.buildMachine(request.status, command.customerId, actor);
+    // Refuse before storing anything: a document must not be accepted into a
+    // request that is not collecting documents.
+    if (!machine.getAllowedEvents().includes(VerificationEvent.DOC_UPLOADED)) {
+      await machine.apply(VerificationEvent.DOC_UPLOADED, { documentValidNotExpired: true });
+    }
+
     const document = await this.documentStorageService.uploadDocument(
       command.customerId,
       command.documentType,
@@ -94,103 +87,36 @@ export class UploadKycDocumentUseCase {
       actor,
     );
 
-    const sideEffectHandler = createStateMachineSideEffectHandler(
-      this.auditTrail,
-      this.notifications,
-      {
-        customerId: command.customerId,
-        actorId: command.actorId,
-        actorType: command.actorType,
-        correlationId: command.correlationId,
-      },
-      this.metrics,
-    );
-    const stateMachine = new VerificationStateMachine(request.status, sideEffectHandler);
-    await stateMachine.apply(VerificationEvent.DOC_UPLOADED, { documentValidNotExpired: true });
-
     const config = this.workflowConfigProvider.getConfig(request.toProps().tier);
     const activeDocuments = await this.documentRepository.findActiveByCustomer(command.customerId);
     const uploadedTypes = new Set(activeDocuments.map((d) => d.documentType));
-    const mandatoryTypes = config.requiredDocuments
+    const allRequiredDocumentsPresent = config.requiredDocuments
       .filter((d) => d.mandatory)
-      .map((d) => d.documentType);
-    const allRequiredDocumentsPresent = mandatoryTypes.every((t) => uploadedTypes.has(t));
+      .every((d) => uploadedTypes.has(d.documentType));
 
-    let finalStatus = stateMachine.getCurrentState();
-    if (allRequiredDocumentsPresent) {
-      finalStatus = await this.runVendorWorkflow(stateMachine, config, command, request.requestId);
+    // The request stays in DOCUMENTS_PENDING until the last required document
+    // arrives; only then does it move on and verification begin.
+    if (!allRequiredDocumentsPresent) {
+      return {
+        documentId: document.documentId,
+        requestStatus: request.status,
+        allRequiredDocumentsPresent,
+      };
     }
 
-    await this.persistFinalState(request, finalStatus, customer);
+    await machine.apply(VerificationEvent.DOC_UPLOADED, { documentValidNotExpired: true });
+    const outcome = await this.runner.run({
+      request,
+      customer,
+      config,
+      machine,
+      startGuard: { allRequiredDocumentsPresent: true },
+    });
 
     return {
       documentId: document.documentId,
-      requestStatus: finalStatus,
+      requestStatus: outcome.status,
       allRequiredDocumentsPresent,
     };
-  }
-
-  private async runVendorWorkflow(
-    stateMachine: VerificationStateMachine,
-    config: WorkflowConfigYaml,
-    command: UploadKycDocumentCommand,
-    requestId: string,
-  ): Promise<VerificationStatus> {
-    await stateMachine.apply(VerificationEvent.VERIFY_START, { allRequiredDocumentsPresent: true });
-
-    const engine = new WorkflowEngine(new VendorStepExecutor(this.vendorFactory));
-    const result: WorkflowExecutionResult = await engine.executeWorkflow(config, {
-      customerId: command.customerId,
-      requestId,
-      flags: {},
-      metadata: { tier: config.tier },
-    });
-
-    const stepRecords = mapStepResultsToRecords(requestId, config.steps, result.stepResults);
-    await this.stepRepository.saveMany(stepRecords);
-
-    if (result.awaitingCallback) {
-      await stateMachine.apply(VerificationEvent.VENDOR_ASYNC, { isAsyncVendorStep: true });
-      await this.timerService.scheduleFixedTimer({
-        timerType: TimerType.VENDOR_CALLBACK_TIMEOUT,
-        customerId: command.customerId,
-        requestId,
-      });
-      return stateMachine.getCurrentState();
-    }
-
-    if (result.awaitingManualStep) {
-      // Bridged onto risk.elevated — see class-level interpretation note.
-      await stateMachine.apply(VerificationEvent.RISK_ELEVATED, {
-        riskScoreExceedsEddThreshold: true,
-      });
-      return stateMachine.getCurrentState();
-    }
-
-    if (result.allStepsSucceeded) {
-      await stateMachine.apply(VerificationEvent.ALL_PASSED, { allStepsPassed: true });
-      return stateMachine.getCurrentState();
-    }
-
-    await stateMachine.apply(VerificationEvent.STEP_FAILED, { stepFailureNonRecoverable: true });
-    return stateMachine.getCurrentState();
-  }
-
-  private async persistFinalState(
-    request: VerificationRequest,
-    finalStatus: VerificationStatus,
-    customer: NonNullable<Awaited<ReturnType<CustomerRepositoryPort['findById']>>>,
-  ): Promise<void> {
-    const isTerminal =
-      finalStatus === VerificationStatus.VERIFIED || finalStatus === VerificationStatus.REJECTED;
-    const persistedRequest = VerificationRequest.reconstitute({
-      ...request.toProps(),
-      status: finalStatus,
-      completedAt: isTerminal ? new Date() : request.toProps().completedAt,
-    });
-    await this.requestRepository.save(persistedRequest);
-
-    customer.transitionStatus(finalStatus);
-    await this.customerRepository.save(customer);
   }
 }

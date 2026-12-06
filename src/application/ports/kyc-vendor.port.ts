@@ -7,6 +7,11 @@ export enum VendorType {
   CKYC = 'CKYC',
   VIDEO_KYC = 'VIDEO_KYC',
   AML_SCREENING = 'AML_SCREENING',
+  // Nigeria — NIBSS Bank Verification Number and NIMC National
+  // Identification Number lookups, the identity-check building blocks of
+  // CBN's Tiered KYC framework (see cbn-tier-selector.ts).
+  BVN = 'BVN',
+  NIN = 'NIN',
 }
 
 export enum InternalErrorCategory {

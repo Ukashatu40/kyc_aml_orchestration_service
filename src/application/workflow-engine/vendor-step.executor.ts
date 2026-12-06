@@ -1,6 +1,7 @@
 // src/application/workflow-engine/vendor-step.executor.ts
 import { VendorAdapterFactory } from '../../infrastructure/vendors/vendor-adapter.factory';
 import { KycTier } from '../../domain/value-objects/kyc-tier.enum';
+import { DocumentType } from '../../domain/value-objects/document-type.enum';
 import { VendorVerificationResult, VerificationContext } from '../ports/kyc-vendor.port';
 import { WorkflowExecutionContext, WorkflowStepExecutor } from './workflow-engine.types';
 import { WorkflowStepYaml } from './workflow-config.schema';
@@ -24,29 +25,37 @@ export class VendorStepExecutor implements WorkflowStepExecutor {
     }
 
     const adapter = this.vendorFactory.getAdapter(step.vendorType);
-    const verificationContext: VerificationContext = {
-      customerId: context.customerId,
-      requestId: context.requestId,
-      tier: (context.metadata.tier as KycTier) ?? KycTier.MINIMUM,
-      metadata: context.metadata,
-    };
-
     const start = Date.now();
     try {
-      const initiation = await adapter.initiateVerification(verificationContext);
+      // A step that names documentTypes is run once per document; otherwise once.
+      const documentTypes: Array<DocumentType | undefined> = step.documentTypes?.length
+        ? step.documentTypes
+        : [undefined];
+      const results: VendorVerificationResult[] = [];
 
-      if (step.isAsync && initiation.isAsync) {
-        this.recordDuration(step.vendorType, 'initiate', start);
-        return {
-          vendorReferenceId: initiation.vendorReferenceId,
-          success: true,
-          normalisedData: { awaitingCallback: true },
+      for (const documentType of documentTypes) {
+        const verificationContext: VerificationContext = {
+          customerId: context.customerId,
+          requestId: context.requestId,
+          tier: (context.metadata.tier as KycTier) ?? KycTier.MINIMUM,
+          documentType,
+          metadata: context.metadata,
         };
+        const initiation = await adapter.initiateVerification(verificationContext);
+
+        if (step.isAsync && initiation.isAsync) {
+          this.recordDuration(step.vendorType, 'initiate', start);
+          return {
+            vendorReferenceId: initiation.vendorReferenceId,
+            success: true,
+            normalisedData: { awaitingCallback: true },
+          };
+        }
+        results.push(await adapter.fetchResult(initiation.vendorReferenceId));
       }
 
-      const result = await adapter.fetchResult(initiation.vendorReferenceId);
       this.recordDuration(step.vendorType, 'fetchResult', start);
-      return result;
+      return results.length === 1 ? results[0] : this.combine(results);
     } catch (err) {
       this.recordDuration(step.vendorType, 'error', start);
       if (err instanceof VendorNormalisedError) {
@@ -57,6 +66,15 @@ export class VendorStepExecutor implements WorkflowStepExecutor {
       }
       throw err;
     }
+  }
+
+  /** One result for a multi-document step: it succeeds only if every document did. */
+  private combine(results: VendorVerificationResult[]): VendorVerificationResult {
+    return {
+      vendorReferenceId: results.map((r) => r.vendorReferenceId).join(','),
+      success: results.every((r) => r.success),
+      normalisedData: { documents: results.map((r) => r.normalisedData) },
+    };
   }
 
   private recordDuration(vendorType: string, operation: string, start: number): void {

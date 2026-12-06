@@ -55,6 +55,11 @@ export function resolveDomainEventType(
   event: VerificationEvent,
   toState: VerificationStatus,
 ): DomainEventType {
+  // toState is part of this function's documented (event, toState) contract
+  // — kept in the signature for future transitions that need it to
+  // disambiguate (see the TIMER_72H case below), even though no current
+  // branch reads it yet.
+  void toState;
   switch (true) {
     case event === VerificationEvent.KYC_INITIATED:
       return DomainEventType.KYC_INITIATED;
@@ -62,6 +67,9 @@ export function resolveDomainEventType(
       return DomainEventType.KYC_APPROVED;
     case event === VerificationEvent.STEP_FAILED:
       return DomainEventType.KYC_REJECTED;
+    case event === VerificationEvent.MANUAL_APPROVED:
+    case event === VerificationEvent.MANUAL_REJECTED:
+      return DomainEventType.MANUAL_REVIEW_COMPLETED;
     case event === VerificationEvent.RISK_ELEVATED:
       return DomainEventType.EDD_ESCALATED;
     case event === VerificationEvent.TIMER_72H:

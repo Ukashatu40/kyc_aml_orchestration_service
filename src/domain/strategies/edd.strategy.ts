@@ -2,6 +2,8 @@
 import { KycTier } from '../value-objects/kyc-tier.enum';
 import { DocumentType } from '../value-objects/document-type.enum';
 import { VendorType } from '../../application/ports/kyc-vendor.port';
+import { WorkflowConfigYaml } from '../../application/workflow-engine/workflow-config.schema';
+import { loadWorkflowConfig } from '../../application/workflow-engine/workflow-config.loader';
 import {
   ApprovalLevel,
   DocumentRequirement,
@@ -10,17 +12,22 @@ import {
   WorkflowStep,
 } from './verification-strategy.interface';
 
-/** Stub — full step sequence loaded from config/workflows/edd.yml in Day 3. */
+/** Owns config/workflows/edd.yml — see VerificationStrategy for how this fits into the runtime. */
 export class EddStrategy implements VerificationStrategy {
   readonly tier = KycTier.EDD;
+  private cachedConfig: WorkflowConfigYaml | null = null;
+
+  constructor(private readonly configPath: string = 'config/workflows/edd.yml') {}
+
+  getWorkflowConfig(): WorkflowConfigYaml {
+    if (!this.cachedConfig) {
+      this.cachedConfig = loadWorkflowConfig(this.configPath);
+    }
+    return this.cachedConfig;
+  }
 
   getRequiredDocuments(): DocumentRequirement[] {
-    return [
-      { documentType: DocumentType.PAN, mandatory: true },
-      { documentType: DocumentType.AADHAAR, mandatory: true },
-      { documentType: DocumentType.ADDRESS_PROOF, mandatory: true },
-      { documentType: DocumentType.INCOME_PROOF, mandatory: true },
-    ];
+    return this.getWorkflowConfig().requiredDocuments;
   }
 
   getVerificationSteps(): WorkflowStep[] {
@@ -52,11 +59,11 @@ export class EddStrategy implements VerificationStrategy {
   }
 
   getApprovalAuthority(): ApprovalLevel {
-    return 'MANDATORY_COMPLIANCE_REVIEW';
+    return this.getWorkflowConfig().approvalAuthority;
   }
 
   getCompletionTargetMinutes(): number {
-    return 48 * 60;
+    return this.getWorkflowConfig().targetCompletionMinutes;
   }
 
   getRetryPolicy(): RetryConfiguration {

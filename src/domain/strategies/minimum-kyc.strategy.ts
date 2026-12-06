@@ -2,6 +2,8 @@
 import { KycTier } from '../value-objects/kyc-tier.enum';
 import { DocumentType } from '../value-objects/document-type.enum';
 import { VendorType } from '../../application/ports/kyc-vendor.port';
+import { WorkflowConfigYaml } from '../../application/workflow-engine/workflow-config.schema';
+import { loadWorkflowConfig } from '../../application/workflow-engine/workflow-config.loader';
 import {
   ApprovalLevel,
   DocumentRequirement,
@@ -10,12 +12,22 @@ import {
   WorkflowStep,
 } from './verification-strategy.interface';
 
-/** Stub — full step sequence loaded from config/workflows/minimum-kyc.yml in Day 3. */
+/** Owns config/workflows/minimum-kyc.yml — see VerificationStrategy for how this fits into the runtime. */
 export class MinimumKycStrategy implements VerificationStrategy {
   readonly tier = KycTier.MINIMUM;
+  private cachedConfig: WorkflowConfigYaml | null = null;
+
+  constructor(private readonly configPath: string = 'config/workflows/minimum-kyc.yml') {}
+
+  getWorkflowConfig(): WorkflowConfigYaml {
+    if (!this.cachedConfig) {
+      this.cachedConfig = loadWorkflowConfig(this.configPath);
+    }
+    return this.cachedConfig;
+  }
 
   getRequiredDocuments(): DocumentRequirement[] {
-    return [{ documentType: DocumentType.AADHAAR, mandatory: true }];
+    return this.getWorkflowConfig().requiredDocuments;
   }
 
   getVerificationSteps(): WorkflowStep[] {
@@ -34,11 +46,11 @@ export class MinimumKycStrategy implements VerificationStrategy {
   }
 
   getApprovalAuthority(): ApprovalLevel {
-    return 'AUTOMATED';
+    return this.getWorkflowConfig().approvalAuthority;
   }
 
   getCompletionTargetMinutes(): number {
-    return 5;
+    return this.getWorkflowConfig().targetCompletionMinutes;
   }
 
   getRetryPolicy(): RetryConfiguration {

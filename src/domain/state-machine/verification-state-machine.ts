@@ -20,6 +20,10 @@ export enum VerificationEvent {
   REVERIFY_INIT = 'reverify.init',
   COMPLIANCE_FREEZE = 'compliance.freeze',
   COMPLIANCE_LIFT = 'compliance.lift',
+  // Not in the spec's 18-row table, which names the officer's decision as the
+  // exit from ESCALATED_TO_MANUAL (EDD path, step 9) without giving it a row.
+  MANUAL_APPROVED = 'manual.approved',
+  MANUAL_REJECTED = 'manual.rejected',
 }
 
 /**
@@ -46,6 +50,8 @@ export interface TransitionGuardContext {
   withinGracePeriod?: boolean;
   hasLegalOrRegulatoryOrder?: boolean;
   freezeOrderLifted?: boolean;
+  manualDecisionRecorded?: boolean;
+  workflowHasNoDocumentSteps?: boolean;
 }
 
 /** Sentinel target for compliance.lift — resolved at apply-time to whatever state preceded the SUSPENDED freeze, not a fixed state. */
@@ -106,6 +112,17 @@ const TRANSITIONS: TransitionDefinition[] = [
     to: VerificationStatus.VERIFICATION_IN_PROGRESS,
     guardDescription: 'all required docs present',
     guard: (ctx) => ctx.allRequiredDocumentsPresent === true,
+    sideEffect: 'INVOKE_VENDOR_ADAPTER',
+  },
+  {
+    // Not in the spec's 18-row table: tiers with no required documents (CBN
+    // Tier 1/2 verify identity via BVN/NIN, not uploads) have no documents to
+    // wait for, so verification starts straight from INITIATED.
+    event: VerificationEvent.VERIFY_START,
+    from: VerificationStatus.INITIATED,
+    to: VerificationStatus.VERIFICATION_IN_PROGRESS,
+    guardDescription: 'workflow has no document steps',
+    guard: (ctx) => ctx.workflowHasNoDocumentSteps === true,
     sideEffect: 'INVOKE_VENDOR_ADAPTER',
   },
   {
@@ -195,6 +212,22 @@ const TRANSITIONS: TransitionDefinition[] = [
     guardDescription: 'within grace period',
     guard: (ctx) => ctx.withinGracePeriod === true,
     sideEffect: 'NEW_WORKFLOW_RETAIN_HISTORY',
+  },
+  {
+    event: VerificationEvent.MANUAL_APPROVED,
+    from: VerificationStatus.ESCALATED_TO_MANUAL,
+    to: VerificationStatus.VERIFIED,
+    guardDescription: 'compliance officer decision with justification recorded',
+    guard: (ctx) => ctx.manualDecisionRecorded === true,
+    sideEffect: 'UPDATE_CKYC_NOTIFY',
+  },
+  {
+    event: VerificationEvent.MANUAL_REJECTED,
+    from: VerificationStatus.ESCALATED_TO_MANUAL,
+    to: VerificationStatus.REJECTED,
+    guardDescription: 'compliance officer decision with justification recorded',
+    guard: (ctx) => ctx.manualDecisionRecorded === true,
+    sideEffect: 'RECORD_REASON_NOTIFY',
   },
   {
     event: VerificationEvent.COMPLIANCE_FREEZE,

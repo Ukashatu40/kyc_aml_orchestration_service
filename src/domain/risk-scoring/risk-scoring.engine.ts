@@ -59,7 +59,15 @@ export class RiskScoringEngine {
       amlResults: inputs.amlResults * RISK_FACTOR_WEIGHTS.amlResults,
     };
 
-    const rawTotal = Object.values(breakdown).reduce((sum, weighted) => sum + weighted, 0);
+    // Summed by name rather than Object.values(breakdown).reduce(...) —
+    // RiskFactorBreakdown has no index signature, so Object.values() would
+    // widen to any[] and silently defeat type-checking on this arithmetic.
+    const rawTotal =
+      breakdown.productType +
+      breakdown.transactionAnomaly +
+      breakdown.jurisdictionalRisk +
+      breakdown.pepStatus +
+      breakdown.amlResults;
     const clamped = Math.min(Math.max(rawTotal, RiskScore.MIN), RiskScore.MAX);
 
     return { score: RiskScore.create(clamped), breakdown };

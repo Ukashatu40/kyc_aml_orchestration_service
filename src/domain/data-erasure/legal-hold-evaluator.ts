@@ -1,5 +1,14 @@
 // src/domain/data-erasure/legal-hold.ts
-export type LegalHoldType = 'PMLA' | 'ACTIVE_LOAN' | 'INVESTIGATION' | 'LITIGATION';
+import { Jurisdiction } from '../value-objects/jurisdiction.enum';
+
+/**
+ * The record-retention hold is named for the AML statute that creates it,
+ * not the data-protection statute whose erasure right it overrides: PMLA
+ * (India) blocks DPDP erasure, and Nigeria's Money Laundering (Prevention
+ * and Prohibition) Act 2022 blocks NDPA Section 37 erasure.
+ */
+export type LegalHoldType =
+  'PMLA' | 'NIGERIA_AML_ACT' | 'ACTIVE_LOAN' | 'INVESTIGATION' | 'LITIGATION';
 
 export interface LegalHold {
   holdType: LegalHoldType;
@@ -14,9 +23,27 @@ export interface LegalHoldContext {
   hasActiveLoans: boolean;
   hasOpenInvestigations: boolean;
   hasPendingLitigation: boolean;
+  /** Defaults to INDIA so callers predating the Nigeria layer keep their exact behaviour. */
+  jurisdiction?: Jurisdiction;
 }
 
-const PMLA_RETENTION_YEARS = 5;
+/** Both statutes mandate 5 years from relationship end: PMLA Section 12; Nigeria's MLPPA 2022 record-keeping provisions. */
+const RECORD_RETENTION_YEARS = 5;
+
+const RETENTION_HOLD_BY_JURISDICTION: Record<
+  Jurisdiction,
+  { holdType: LegalHoldType; reason: string }
+> = {
+  [Jurisdiction.INDIA]: {
+    holdType: 'PMLA',
+    reason: 'Section 12 PMLA record retention (5 years post-relationship end)',
+  },
+  [Jurisdiction.NIGERIA]: {
+    holdType: 'NIGERIA_AML_ACT',
+    reason:
+      'Money Laundering (Prevention and Prohibition) Act 2022 record retention (5 years post-relationship end)',
+  },
+};
 
 /**
  * Evaluates all active legal holds against a customer per Section A1.3's
@@ -52,14 +79,12 @@ export class LegalHoldEvaluator {
     }
 
     if (context.relationshipEndDate) {
-      const pmlaExpiry = new Date(context.relationshipEndDate);
-      pmlaExpiry.setFullYear(pmlaExpiry.getFullYear() + PMLA_RETENTION_YEARS);
-      if (pmlaExpiry > asOf) {
-        holds.push({
-          holdType: 'PMLA',
-          reason: 'Section 12 PMLA record retention (5 years post-relationship end)',
-          expiryDate: pmlaExpiry,
-        });
+      const retentionExpiry = new Date(context.relationshipEndDate);
+      retentionExpiry.setFullYear(retentionExpiry.getFullYear() + RECORD_RETENTION_YEARS);
+      if (retentionExpiry > asOf) {
+        const { holdType, reason } =
+          RETENTION_HOLD_BY_JURISDICTION[context.jurisdiction ?? Jurisdiction.INDIA];
+        holds.push({ holdType, reason, expiryDate: retentionExpiry });
       }
     }
 

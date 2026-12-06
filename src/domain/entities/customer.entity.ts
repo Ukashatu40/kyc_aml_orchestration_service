@@ -2,6 +2,8 @@
 import { KycTier } from '../value-objects/kyc-tier.enum';
 import { VerificationStatus } from '../value-objects/verification-status.enum';
 import { RiskScore } from '../value-objects/risk-score.vo';
+import { Jurisdiction } from '../value-objects/jurisdiction.enum';
+import { isTierUpgrade } from '../value-objects/tier-order';
 
 export interface RiskFactorBreakdown {
   productType: number;
@@ -16,7 +18,9 @@ export interface CustomerProps {
   externalId: string;
   fullNameEncrypted: Buffer;
   dateOfBirthEncrypted: Buffer;
+  identityAttributesEncrypted?: Buffer | null;
   kycTier: KycTier;
+  jurisdiction: Jurisdiction;
   kycStatus: VerificationStatus;
   riskScore: RiskScore;
   riskFactors: RiskFactorBreakdown;
@@ -39,7 +43,11 @@ export class Customer {
     this.props = props;
   }
 
-  static create(props: Omit<CustomerProps, 'createdAt' | 'updatedAt' | 'deletedAt'>): Customer {
+  static create(
+    props: Omit<CustomerProps, 'createdAt' | 'updatedAt' | 'deletedAt' | 'jurisdiction'> & {
+      jurisdiction?: Jurisdiction;
+    },
+  ): Customer {
     if (!props.externalId || props.externalId.trim().length === 0) {
       throw new Error('Customer.externalId is required');
     }
@@ -49,6 +57,7 @@ export class Customer {
     const now = new Date();
     return new Customer({
       ...props,
+      jurisdiction: props.jurisdiction ?? Jurisdiction.INDIA,
       createdAt: now,
       updatedAt: now,
       deletedAt: null,
@@ -65,6 +74,10 @@ export class Customer {
 
   get kycTier(): KycTier {
     return this.props.kycTier;
+  }
+
+  get jurisdiction(): Jurisdiction {
+    return this.props.jurisdiction;
   }
 
   get kycStatus(): VerificationStatus {
@@ -98,8 +111,7 @@ export class Customer {
   }
 
   upgradeTier(newTier: KycTier): void {
-    const tierOrder = [KycTier.MINIMUM, KycTier.FULL, KycTier.EDD];
-    if (tierOrder.indexOf(newTier) <= tierOrder.indexOf(this.props.kycTier)) {
+    if (!isTierUpgrade(this.props.kycTier, newTier, this.props.jurisdiction)) {
       throw new Error(
         `Cannot "upgrade" from ${this.props.kycTier} to ${newTier} — not a forward tier move`,
       );

@@ -357,9 +357,9 @@ describe('VerificationStateMachine — side effect execution and atomicity', () 
   });
 
   it('does NOT mutate state when the side effect handler throws (atomicity)', async () => {
-    const failingSideEffects: SideEffectHandler = jest.fn(async () => {
-      throw new Error('audit write failed');
-    });
+    const failingSideEffects: SideEffectHandler = jest.fn(() =>
+      Promise.reject(new Error('audit write failed')),
+    );
     const sm = new VerificationStateMachine(VerificationStatus.NOT_STARTED, failingSideEffects);
     await expect(
       sm.apply(VerificationEvent.KYC_INITIATED, { validCustomerAndTierAssigned: true }),
@@ -486,5 +486,40 @@ describe('VerificationStateMachine — full happy-path flows per tier', () => {
       stepFailureNonRecoverable: true,
     });
     expect(rejected).toBe(VerificationStatus.REJECTED);
+  });
+});
+
+describe('VerificationStateMachine — officer decision out of ESCALATED_TO_MANUAL', () => {
+  it('approval reaches VERIFIED and rejection reaches REJECTED, each only with a recorded decision', async () => {
+    const approve = new VerificationStateMachine(
+      VerificationStatus.ESCALATED_TO_MANUAL,
+      noopSideEffects(),
+    );
+    expect(
+      await approve.apply(VerificationEvent.MANUAL_APPROVED, { manualDecisionRecorded: true }),
+    ).toBe(VerificationStatus.VERIFIED);
+
+    const reject = new VerificationStateMachine(
+      VerificationStatus.ESCALATED_TO_MANUAL,
+      noopSideEffects(),
+    );
+    expect(
+      await reject.apply(VerificationEvent.MANUAL_REJECTED, { manualDecisionRecorded: true }),
+    ).toBe(VerificationStatus.REJECTED);
+
+    const unrecorded = new VerificationStateMachine(
+      VerificationStatus.ESCALATED_TO_MANUAL,
+      noopSideEffects(),
+    );
+    await expect(unrecorded.apply(VerificationEvent.MANUAL_APPROVED)).rejects.toBeInstanceOf(
+      InvalidTransitionError,
+    );
+  });
+
+  it('is not available from any other state', async () => {
+    const sm = new VerificationStateMachine(VerificationStatus.REJECTED, noopSideEffects());
+    await expect(
+      sm.apply(VerificationEvent.MANUAL_APPROVED, { manualDecisionRecorded: true }),
+    ).rejects.toBeInstanceOf(InvalidTransitionError);
   });
 });

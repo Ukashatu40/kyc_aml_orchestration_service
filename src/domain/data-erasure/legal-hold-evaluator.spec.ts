@@ -1,5 +1,6 @@
 // src/domain/data-erasure/legal-hold-evaluator.spec.ts
 import { LegalHoldEvaluator } from './legal-hold-evaluator';
+import { Jurisdiction } from '../value-objects/jurisdiction.enum';
 import { it, expect, describe } from '@jest/globals';
 
 describe('LegalHoldEvaluator', () => {
@@ -26,6 +27,24 @@ describe('LegalHoldEvaluator', () => {
     });
     expect(holds).toHaveLength(1);
     expect(holds[0].holdType).toBe('PMLA');
+  });
+
+  it('applies a NIGERIA_AML_ACT (not PMLA, not NDPA) hold to a Nigerian customer, with the same 5-year window', () => {
+    const eighteenMonthsAgo = new Date();
+    eighteenMonthsAgo.setMonth(eighteenMonthsAgo.getMonth() - 18);
+    const holds = evaluator.evaluate({
+      relationshipEndDate: eighteenMonthsAgo,
+      hasActiveLoans: false,
+      hasOpenInvestigations: false,
+      hasPendingLitigation: false,
+      jurisdiction: Jurisdiction.NIGERIA,
+    });
+    expect(holds).toHaveLength(1);
+    expect(holds[0].holdType).toBe('NIGERIA_AML_ACT');
+    expect(holds[0].reason).toContain('Money Laundering (Prevention and Prohibition) Act 2022');
+    const expectedExpiry = new Date(eighteenMonthsAgo);
+    expectedExpiry.setFullYear(expectedExpiry.getFullYear() + 5);
+    expect(holds[0].expiryDate).toEqual(expectedExpiry);
   });
 
   it('does not apply a PMLA hold once the 5-year window has fully elapsed', () => {
@@ -82,8 +101,9 @@ describe('LegalHoldEvaluator', () => {
       const later = new Date('2028-01-01');
       const expiry = evaluator.latestExpiry([
         { holdType: 'PMLA', reason: 'x', expiryDate: earlier },
+        { holdType: 'ACTIVE_LOAN', reason: 'y', expiryDate: later },
       ]);
-      expect(expiry).toEqual(earlier);
+      expect(expiry).toEqual(later);
     });
   });
 });

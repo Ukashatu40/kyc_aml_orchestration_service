@@ -10,7 +10,7 @@ import { AuditActorType } from '../../../src/domain/entities/audit-event.entity'
 describe('Scenario B4.5 — RBI On-Site Inspection', () => {
   let prisma: PrismaService;
   let repository: PrismaAuditEventRepository;
-  let seededCustomerIds: string[] = [];
+  const seededCustomerIds: string[] = [];
 
   beforeAll(async () => {
     prisma = new PrismaService();

@@ -21,11 +21,36 @@ class InMemoryAmlMatchRepo implements AmlMatchRepositoryPort {
   seed(m: { matchId: string; customerId: string; matchedName: string; matchConfidence: number }) {
     this.matches.set(m.matchId, m);
   }
-  async findMatchById(matchId: string) {
-    return this.matches.get(matchId) ?? null;
+  findMatchById(matchId: string) {
+    const m = this.matches.get(matchId);
+    return Promise.resolve(
+      m
+        ? {
+            ...m,
+            matchedList: 'UNSC',
+            riskScore: 50,
+            disposition: 'PENDING' as const,
+            dispositionBy: null,
+            dispositionAt: null,
+            createdAt: new Date(),
+          }
+        : null,
+    );
   }
-  async saveDisposition(params: any) {
+  recordMatch() {
+    return Promise.resolve();
+  }
+  listMatches() {
+    return Promise.resolve({ items: [], page: 1, pageSize: 25, total: 0 });
+  }
+  saveDisposition(params: {
+    matchId: string;
+    disposition: string;
+    dispositionBy: string;
+    justification: string;
+  }) {
     this.dispositions.push(params);
+    return Promise.resolve();
   }
 }
 

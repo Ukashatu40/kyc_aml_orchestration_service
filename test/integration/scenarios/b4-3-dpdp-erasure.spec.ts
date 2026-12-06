@@ -19,20 +19,21 @@ class InMemoryCustomerRepo implements CustomerRepositoryPort {
   seed(c: Customer) {
     this.customers.set(c.customerId, c);
   }
-  async save(c: Customer) {
+  save(c: Customer) {
     this.customers.set(c.customerId, c);
+    return Promise.resolve();
   }
-  async findById(id: string) {
-    return this.customers.get(id) ?? null;
+  findById(id: string) {
+    return Promise.resolve(this.customers.get(id) ?? null);
   }
-  async findByExternalId() {
-    return null;
+  findByExternalId() {
+    return Promise.resolve(null);
   }
-  async findByCkycKin() {
-    return null;
+  findByCkycKin() {
+    return Promise.resolve(null);
   }
-  async findDueForReVerification() {
-    return [];
+  findDueForReVerification() {
+    return Promise.resolve([]);
   }
 }
 

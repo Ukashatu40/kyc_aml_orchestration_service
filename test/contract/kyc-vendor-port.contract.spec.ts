@@ -7,6 +7,10 @@ import { VideoKycAdapter } from '../../src/infrastructure/vendors/video-kyc/vide
 import { VideoKycHttpClient } from '../../src/infrastructure/vendors/video-kyc/video-kyc-http-client.interface';
 import { AmlScreeningAdapter } from '../../src/infrastructure/vendors/aml-screening/aml-screening.adapter';
 import { AmlScreeningHttpClient } from '../../src/infrastructure/vendors/aml-screening/aml-screening-http-client.interface';
+import { BvnAdapter } from '../../src/infrastructure/vendors/bvn/bvn.adapter';
+import { BvnHttpClient } from '../../src/infrastructure/vendors/bvn/bvn-http-client.interface';
+import { NinAdapter } from '../../src/infrastructure/vendors/nin/nin.adapter';
+import { NinHttpClient } from '../../src/infrastructure/vendors/nin/nin-http-client.interface';
 import { CircuitBreaker } from '../../src/infrastructure/vendors/circuit-breaker';
 import { InMemoryWebhookDeduplication } from '../../src/infrastructure/vendors/in-memory-webhook-deduplication';
 import {
@@ -223,14 +227,90 @@ function buildAmlScreeningHarness(): ContractHarness {
   };
 }
 
+function buildBvnHarness(): ContractHarness {
+  const client: BvnHttpClient = {
+    verifyBvn: jest.fn().mockResolvedValue({
+      bvn: '12345678901',
+      fullName: 'Contract Test',
+      dateOfBirth: '1990-01-01',
+      phoneNumber: '08000000000',
+      matchStatus: 'MATCH',
+    }),
+  };
+  const adapter = new BvnAdapter(
+    client,
+    new CircuitBreaker({ ...cbConfig, vendorType: VendorType.BVN }),
+  );
+  return {
+    vendorType: VendorType.BVN,
+    adapter,
+    seedHappyInitiation: async () => {
+      const result = await adapter.initiateVerification({
+        customerId: 'cust-contract',
+        requestId: 'req-contract',
+        tier: KycTier.CBN_TIER_1,
+        metadata: { bvn: '12345678901' },
+      });
+      return result.vendorReferenceId;
+    },
+    buildAcceptableWebhook: () => ({
+      vendorType: VendorType.BVN,
+      eventId: 'evt-contract',
+      eventType: 'n/a',
+      signature: '',
+      rawBody: Buffer.from('{}'),
+      headers: {},
+    }),
+  };
+}
+
+function buildNinHarness(): ContractHarness {
+  const client: NinHttpClient = {
+    verifyNin: jest.fn().mockResolvedValue({
+      nin: '12345678901',
+      fullName: 'Contract Test',
+      dateOfBirth: '1990-01-01',
+      phoneNumber: '08000000000',
+      matchStatus: 'MATCH',
+    }),
+  };
+  const adapter = new NinAdapter(
+    client,
+    new CircuitBreaker({ ...cbConfig, vendorType: VendorType.NIN }),
+  );
+  return {
+    vendorType: VendorType.NIN,
+    adapter,
+    seedHappyInitiation: async () => {
+      const result = await adapter.initiateVerification({
+        customerId: 'cust-contract',
+        requestId: 'req-contract',
+        tier: KycTier.CBN_TIER_1,
+        metadata: { nin: '12345678901' },
+      });
+      return result.vendorReferenceId;
+    },
+    buildAcceptableWebhook: () => ({
+      vendorType: VendorType.NIN,
+      eventId: 'evt-contract',
+      eventType: 'n/a',
+      signature: '',
+      rawBody: Buffer.from('{}'),
+      headers: {},
+    }),
+  };
+}
+
 const harnessBuilders: Array<[string, () => ContractHarness]> = [
   ['DigilockerAdapter', buildDigilockerHarness],
   ['CkycAdapter', buildCkycHarness],
   ['VideoKycAdapter', buildVideoKycHarness],
   ['AmlScreeningAdapter', buildAmlScreeningHarness],
+  ['BvnAdapter', buildBvnHarness],
+  ['NinAdapter', buildNinHarness],
 ];
 
-describe('KycVendorPort contract — all four adapters', () => {
+describe('KycVendorPort contract — all six adapters', () => {
   describe.each(harnessBuilders)('%s', (_name, buildHarness) => {
     let harness: ContractHarness;
 
@@ -283,7 +363,7 @@ describe('KycVendorPort contract — all four adapters', () => {
   });
 
   describe('cross-adapter consistency', () => {
-    it('all four adapters implement every KycVendorPort method', () => {
+    it('all six adapters implement every KycVendorPort method', () => {
       const requiredMethods: Array<keyof KycVendorPort> = [
         'initiateVerification',
         'checkStatus',
@@ -291,7 +371,7 @@ describe('KycVendorPort contract — all four adapters', () => {
         'handleCallback',
         'getHealthStatus',
       ];
-      for (const [name, buildHarness] of harnessBuilders) {
+      for (const [, buildHarness] of harnessBuilders) {
         const { adapter } = buildHarness();
         for (const method of requiredMethods) {
           expect(typeof adapter[method]).toBe(`function`);
@@ -299,7 +379,7 @@ describe('KycVendorPort contract — all four adapters', () => {
       }
     });
 
-    it('all four adapters report a distinct, correct vendorType in getHealthStatus', async () => {
+    it('all six adapters report a distinct, correct vendorType in getHealthStatus', async () => {
       const seen = new Set<VendorType>();
       for (const [, buildHarness] of harnessBuilders) {
         const { adapter, vendorType } = buildHarness();
@@ -307,10 +387,10 @@ describe('KycVendorPort contract — all four adapters', () => {
         expect(health.vendorType).toBe(vendorType);
         seen.add(health.vendorType);
       }
-      expect(seen.size).toBe(4); // no two adapters report the same vendorType
+      expect(seen.size).toBe(6); // no two adapters report the same vendorType
     });
 
-    it('all four adapters reject checkStatus on an unknown reference with the same InternalErrorCategory', async () => {
+    it('all six adapters reject checkStatus on an unknown reference with the same InternalErrorCategory', async () => {
       for (const [, buildHarness] of harnessBuilders) {
         const { adapter } = buildHarness();
         await expect(adapter.checkStatus('unknown-ref')).rejects.toMatchObject({

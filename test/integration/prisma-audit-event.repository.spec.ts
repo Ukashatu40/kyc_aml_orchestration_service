@@ -183,7 +183,7 @@ describe('PrismaAuditEventRepository (integration)', () => {
 
     it('detects a spliced chain when a middle event is deleted', async () => {
       const customerId = await seedCustomer();
-      const first = await repository.recordEvent({
+      await repository.recordEvent({
         customerId,
         eventType: 'A',
         ...actor,

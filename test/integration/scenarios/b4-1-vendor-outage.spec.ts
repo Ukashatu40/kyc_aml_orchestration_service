@@ -156,14 +156,18 @@ describe('Scenario B4.1 — Vendor Outage (Digilocker)', () => {
       exchangeAuthCode: jest.fn(),
       refreshAccessToken: jest.fn(),
       revokeToken: jest.fn(),
-      fetchDocument: jest.fn(async () => {
-        if (outageActive) throw { code: 'service-unavailable' };
-        return {
+      fetchDocument: jest.fn(() => {
+        if (outageActive) {
+          const outageError = new Error('service unavailable') as Error & { code: string };
+          outageError.code = 'service-unavailable';
+          return Promise.reject(outageError);
+        }
+        return Promise.resolve({
           documentType: DocumentType.AADHAAR,
           base64Content: 'x',
           pkcs7Signature: 'valid-sig',
           extractedFields: { name: 'Test', dateOfBirth: '1990-01-01', documentNumber: '123' },
-        };
+        });
       }),
       getConsentStatus: jest.fn(),
     };

@@ -86,53 +86,60 @@ export class VideoKycAdapter implements KycVendorPort {
     });
   }
 
-  async checkStatus(referenceId: string): Promise<VendorStatusResult> {
-    const session = this.requireSession(referenceId);
-    return {
-      vendorReferenceId: referenceId,
-      status:
-        session.status === 'PENDING'
-          ? 'PENDING'
-          : session.status === 'COMPLETED'
-            ? 'COMPLETED'
-            : 'FAILED',
-      rawVendorStatus: session.status,
-    };
-  }
-
-  async fetchResult(referenceId: string): Promise<VendorVerificationResult> {
-    const session = this.requireSession(referenceId);
-
-    if (session.status === 'PENDING') {
-      throw new VendorNormalisedError(
-        InternalErrorCategory.CONFLICT,
-        false,
-        'session-still-pending',
-        VendorType.VIDEO_KYC,
-        'Cannot fetch result before the video session webhook has been received',
-      );
-    }
-
-    if (session.status === 'FAILED') {
-      const mapping = mapSigniVisionError(session.errorCode ?? 'unknown-error');
+  checkStatus(referenceId: string): Promise<VendorStatusResult> {
+    // requireSession can throw (NOT_FOUND) — Promise.resolve().then() turns
+    // that into a rejection rather than a synchronous throw, matching what
+    // callers of an async-shaped port method expect.
+    return Promise.resolve().then(() => {
+      const session = this.requireSession(referenceId);
       return {
         vendorReferenceId: referenceId,
-        success: false,
-        normalisedData: {},
-        errorCategory: mapping.category,
-        vendorErrorCode: session.errorCode,
+        status:
+          session.status === 'PENDING'
+            ? ('PENDING' as const)
+            : session.status === 'COMPLETED'
+              ? ('COMPLETED' as const)
+              : ('FAILED' as const),
+        rawVendorStatus: session.status,
       };
-    }
+    });
+  }
 
-    return {
-      vendorReferenceId: referenceId,
-      success: true,
-      normalisedData: {
-        livenessScore: session.result!.livenessScore,
-        faceMatchConfidence: session.result!.faceMatchConfidence,
-        recordingUrl: session.result!.recordingUrl,
-      },
-    };
+  fetchResult(referenceId: string): Promise<VendorVerificationResult> {
+    return Promise.resolve().then(() => {
+      const session = this.requireSession(referenceId);
+
+      if (session.status === 'PENDING') {
+        throw new VendorNormalisedError(
+          InternalErrorCategory.CONFLICT,
+          false,
+          'session-still-pending',
+          VendorType.VIDEO_KYC,
+          'Cannot fetch result before the video session webhook has been received',
+        );
+      }
+
+      if (session.status === 'FAILED') {
+        const mapping = mapSigniVisionError(session.errorCode ?? 'unknown-error');
+        return {
+          vendorReferenceId: referenceId,
+          success: false,
+          normalisedData: {},
+          errorCategory: mapping.category,
+          vendorErrorCode: session.errorCode,
+        };
+      }
+
+      return {
+        vendorReferenceId: referenceId,
+        success: true,
+        normalisedData: {
+          livenessScore: session.result!.livenessScore,
+          faceMatchConfidence: session.result!.faceMatchConfidence,
+          recordingUrl: session.result!.recordingUrl,
+        },
+      };
+    });
   }
 
   /**
@@ -162,7 +169,7 @@ export class VideoKycAdapter implements KycVendorPort {
       return { processed: true, wasDuplicate: true };
     }
 
-    const body: SigniVisionWebhookPayload = JSON.parse(payload.rawBody.toString('utf-8'));
+    const body = JSON.parse(payload.rawBody.toString('utf-8')) as SigniVisionWebhookPayload;
     const session = this.sessions.get(body.sessionId);
     if (!session) {
       throw new VendorNormalisedError(
@@ -212,12 +219,12 @@ export class VideoKycAdapter implements KycVendorPort {
     };
   }
 
-  async getHealthStatus(): Promise<VendorHealthStatus> {
-    return {
+  getHealthStatus(): Promise<VendorHealthStatus> {
+    return Promise.resolve({
       vendorType: VendorType.VIDEO_KYC,
       isHealthy: this.circuitBreaker.getState() === 'CLOSED',
       circuitBreakerState: this.circuitBreaker.getState(),
-    };
+    });
   }
 
   private requireSession(referenceId: string): SessionState {

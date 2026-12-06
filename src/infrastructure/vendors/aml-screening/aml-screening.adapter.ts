@@ -105,28 +105,35 @@ export class AmlScreeningAdapter implements KycVendorPort {
     });
   }
 
-  async checkStatus(referenceId: string): Promise<VendorStatusResult> {
-    const screening = this.requireScreening(referenceId);
-    return {
-      vendorReferenceId: referenceId,
-      status: 'COMPLETED', // real-time screening resolves synchronously in initiateVerification
-      rawVendorStatus: `${screening.matchCount}-matches`,
-    };
+  checkStatus(referenceId: string): Promise<VendorStatusResult> {
+    // requireScreening can throw (NOT_FOUND) — Promise.resolve().then()
+    // turns that into a rejection rather than a synchronous throw, matching
+    // what callers of an async-shaped port method expect.
+    return Promise.resolve().then(() => {
+      const screening = this.requireScreening(referenceId);
+      return {
+        vendorReferenceId: referenceId,
+        status: 'COMPLETED' as const, // real-time screening resolves synchronously in initiateVerification
+        rawVendorStatus: `${screening.matchCount}-matches`,
+      };
+    });
   }
 
-  async fetchResult(referenceId: string): Promise<VendorVerificationResult> {
-    const screening = this.requireScreening(referenceId);
-    return {
-      vendorReferenceId: referenceId,
-      success: true, // "success" here means screening completed, not that the customer is clear
-      normalisedData: {
-        matchCount: screening.matchCount,
-        matches: screening.matches,
-        highestRiskScore: screening.highestRiskScore,
-        highestConfidence: screening.highestConfidence,
-        requiresDisposition: screening.matchCount > 0,
-      },
-    };
+  fetchResult(referenceId: string): Promise<VendorVerificationResult> {
+    return Promise.resolve().then(() => {
+      const screening = this.requireScreening(referenceId);
+      return {
+        vendorReferenceId: referenceId,
+        success: true, // "success" here means screening completed, not that the customer is clear
+        normalisedData: {
+          matchCount: screening.matchCount,
+          matches: screening.matches,
+          highestRiskScore: screening.highestRiskScore,
+          highestConfidence: screening.highestConfidence,
+          requiresDisposition: screening.matchCount > 0,
+        },
+      };
+    });
   }
 
   /**
@@ -198,7 +205,7 @@ export class AmlScreeningAdapter implements KycVendorPort {
       return { processed: true, wasDuplicate: true };
     }
 
-    const body: AmlMonitoringWebhookPayload = JSON.parse(payload.rawBody.toString('utf-8'));
+    const body = JSON.parse(payload.rawBody.toString('utf-8')) as AmlMonitoringWebhookPayload;
 
     await this.dedup.markProcessed(payload.eventId, WEBHOOK_DEDUP_TTL_SECONDS);
 
@@ -219,12 +226,12 @@ export class AmlScreeningAdapter implements KycVendorPort {
     };
   }
 
-  async getHealthStatus(): Promise<VendorHealthStatus> {
-    return {
+  getHealthStatus(): Promise<VendorHealthStatus> {
+    return Promise.resolve({
       vendorType: VendorType.AML_SCREENING,
       isHealthy: this.circuitBreaker.getState() === 'CLOSED',
       circuitBreakerState: this.circuitBreaker.getState(),
-    };
+    });
   }
 
   private extractRequiredString(context: VerificationContext, field: string): string {

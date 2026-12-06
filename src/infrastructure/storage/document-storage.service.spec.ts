@@ -1,4 +1,5 @@
 // src/infrastructure/storage/document-storage.service.spec.ts
+import { createHash } from 'crypto';
 import {
   DocumentStorageService,
   DocumentAccessDeniedError,
@@ -11,7 +12,7 @@ import { InMemoryDocumentRepository } from '../persistence/in-memory-document-re
 import { InMemoryAuditTrail } from '../audit/in-memory-audit-trail';
 import { DocumentType } from '../../domain/value-objects/document-type.enum';
 import { AuditActorType } from '../../domain/entities/audit-event.entity';
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it } from '@jest/globals';
 
 function makeService() {
   const encryptionService = new EncryptionService(new InMemoryKms());
@@ -60,7 +61,7 @@ describe('DocumentStorageService', () => {
       const { service } = makeService();
       const plaintext = Buffer.from('hash me');
       const document = await service.uploadDocument('cust-001', DocumentType.PAN, plaintext, actor);
-      const expectedHash = require('crypto').createHash('sha256').update(plaintext).digest('hex');
+      const expectedHash = createHash('sha256').update(plaintext).digest('hex');
       expect(document.toProps().hashSha256).toBe(expectedHash);
     });
 
@@ -242,12 +243,7 @@ describe('DocumentStorageService', () => {
         actorId: 'ckyc-adapter',
         correlationId: 'corr-002',
       };
-      const document = await service.uploadDocument(
-        'cust-001',
-        DocumentType.PAN,
-        Buffer.from('x'),
-        vendorActor,
-      );
+      await service.uploadDocument('cust-001', DocumentType.PAN, Buffer.from('x'), vendorActor);
       const events = auditTrail.getEventsForCustomer('cust-001');
       expect(events[0].toProps().actorType).toBe(AuditActorType.VENDOR);
       expect(events[0].toProps().actorId).toBe('ckyc-adapter');

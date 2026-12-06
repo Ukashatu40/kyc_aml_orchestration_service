@@ -43,6 +43,15 @@ export const VIDEO_KYC_SESSION_CREATE_RETRY: RetryPolicy = {
   jitterMaxMs: 1000,
 };
 
+/** No published NIBSS BVN / NIMC NIN retry SLA — modelled on Digilocker's (fast, simple REST identity lookup, same profile). */
+export const BVN_NIN_VERIFY_RETRY: RetryPolicy = {
+  maxRetries: 3,
+  initialDelayMs: 1000,
+  backoffMultiplier: 2,
+  maxDelayMs: 8000,
+  jitterMaxMs: 1000,
+};
+
 /** Per Retry and Backoff Specification table — AML real-time screening. */
 export const AML_REALTIME_SCREENING_RETRY: RetryPolicy = {
   maxRetries: 2,

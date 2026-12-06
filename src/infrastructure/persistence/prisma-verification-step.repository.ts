@@ -4,10 +4,7 @@ import {
   VerificationStepRepositoryPort,
 } from '../../application/ports/verification-step-repository.port';
 import { PrismaService } from './prisma.service';
-import type {
-  VendorType as PrismaVendorType,
-  StepStatus as PrismaStepStatus,
-} from '@prisma/client';
+import type { VendorType as PrismaVendorType } from '@prisma/client';
 import type { VerificationStep as PrismaStepRow } from '@prisma/client';
 
 export class PrismaVerificationStepRepository implements VerificationStepRepositoryPort {
@@ -22,7 +19,7 @@ export class PrismaVerificationStepRepository implements VerificationStepReposit
         vendorType: s.vendorType as PrismaVendorType | null,
         vendorAdapterVersion: s.vendorAdapterVersion,
         stepOrder: s.stepOrder,
-        status: s.status as PrismaStepStatus,
+        status: s.status,
         vendorReferenceId: s.vendorReferenceId,
         startedAt: s.startedAt,
         completedAt: s.completedAt,
@@ -47,7 +44,7 @@ export class PrismaVerificationStepRepository implements VerificationStepReposit
       vendorType: row.vendorType,
       vendorAdapterVersion: row.vendorAdapterVersion,
       stepOrder: row.stepOrder,
-      status: row.status as VerificationStepRecord['status'],
+      status: row.status,
       vendorReferenceId: row.vendorReferenceId,
       startedAt: row.startedAt,
       completedAt: row.completedAt,

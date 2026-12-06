@@ -14,7 +14,7 @@ export class InMemoryAuditTrail implements AuditTrailPort {
   private readonly eventsByCustomer = new Map<string, AuditEvent[]>();
   private eventCounter = 0;
 
-  async recordEvent(params: RecordAuditEventParams): Promise<AuditEvent> {
+  recordEvent(params: RecordAuditEventParams): Promise<AuditEvent> {
     const key = params.customerId ?? '__system__';
     const priorEvents = this.eventsByCustomer.get(key) ?? [];
     const previousEventHash =
@@ -34,7 +34,7 @@ export class InMemoryAuditTrail implements AuditTrailPort {
     });
 
     this.eventsByCustomer.set(key, [...priorEvents, event]);
-    return event;
+    return Promise.resolve(event);
   }
 
   /** Test helper — not part of AuditTrailPort. */

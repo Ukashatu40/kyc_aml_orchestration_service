@@ -5,15 +5,16 @@ import { ObjectStorePort } from '../../application/ports/object-store.port';
 export class InMemoryObjectStore implements ObjectStorePort {
   private readonly objects = new Map<string, Buffer>();
 
-  async putObject(path: string, data: Buffer): Promise<void> {
+  putObject(path: string, data: Buffer): Promise<void> {
     this.objects.set(path, Buffer.from(data));
+    return Promise.resolve();
   }
 
-  async getObject(path: string): Promise<Buffer> {
+  getObject(path: string): Promise<Buffer> {
     const data = this.objects.get(path);
     if (!data) {
-      throw new Error(`No object found at path "${path}"`);
+      return Promise.reject(new Error(`No object found at path "${path}"`));
     }
-    return Buffer.from(data);
+    return Promise.resolve(Buffer.from(data));
   }
 }

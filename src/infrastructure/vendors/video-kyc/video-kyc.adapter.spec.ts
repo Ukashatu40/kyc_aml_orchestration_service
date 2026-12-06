@@ -8,6 +8,7 @@ import { RetryPolicy } from '../retry.util';
 import {
   InternalErrorCategory,
   VendorType,
+  VerificationContext,
   WebhookPayload,
 } from '../../../application/ports/kyc-vendor.port';
 import { KycTier } from '../../../domain/value-objects/kyc-tier.enum';
@@ -54,20 +55,23 @@ function makeAdapter(client: VideoKycHttpClient, dedup = new InMemoryWebhookDedu
   );
 }
 
-function signedWebhook(body: object, eventId = 'evt-001'): WebhookPayload {
+function signedWebhook(
+  body: { event: string } & Record<string, unknown>,
+  eventId = 'evt-001',
+): WebhookPayload {
   const rawBody = Buffer.from(JSON.stringify({ eventId, ...body }));
   const signature = createHmac('sha256', HMAC_SECRET).update(rawBody).digest('hex');
   return {
     vendorType: VendorType.VIDEO_KYC,
     eventId,
-    eventType: (body as any).event,
+    eventType: body.event,
     signature,
     rawBody,
     headers: {},
   };
 }
 
-const baseContext = {
+const baseContext: VerificationContext = {
   customerId: 'cust-001',
   requestId: 'req-001',
   tier: KycTier.EDD,
@@ -83,7 +87,7 @@ describe('VideoKycAdapter', () => {
           .mockResolvedValue({ sessionId: 'sess-001', sessionUrl: 'https://x/y' }),
       });
       const adapter = makeAdapter(client);
-      const result = await adapter.initiateVerification(baseContext as any);
+      const result = await adapter.initiateVerification(baseContext);
       expect(result.isAsync).toBe(true);
       expect(result.vendorReferenceId).toBe('sess-001');
     });
@@ -97,7 +101,7 @@ describe('VideoKycAdapter', () => {
           .mockResolvedValue({ sessionId: 'sess-002', sessionUrl: 'https://x/y' }),
       });
       const adapter = makeAdapter(client);
-      const { vendorReferenceId } = await adapter.initiateVerification(baseContext as any);
+      const { vendorReferenceId } = await adapter.initiateVerification(baseContext);
       await expect(adapter.fetchResult(vendorReferenceId)).rejects.toMatchObject({
         category: InternalErrorCategory.CONFLICT,
       });
@@ -127,7 +131,7 @@ describe('VideoKycAdapter', () => {
           .mockResolvedValue({ sessionId: 'sess-003', sessionUrl: 'https://x/y' }),
       });
       const adapter = makeAdapter(client);
-      await adapter.initiateVerification(baseContext as any);
+      await adapter.initiateVerification(baseContext);
 
       const payload = signedWebhook({
         event: 'session.completed',
@@ -150,7 +154,7 @@ describe('VideoKycAdapter', () => {
       });
       const dedup = new InMemoryWebhookDeduplication();
       const adapter = makeAdapter(client, dedup);
-      await adapter.initiateVerification(baseContext as any);
+      await adapter.initiateVerification(baseContext);
 
       const payload = signedWebhook(
         {
@@ -176,7 +180,7 @@ describe('VideoKycAdapter', () => {
           .mockResolvedValue({ sessionId: 'sess-005', sessionUrl: 'https://x/y' }),
       });
       const adapter = makeAdapter(client);
-      await adapter.initiateVerification(baseContext as any);
+      await adapter.initiateVerification(baseContext);
 
       const started = signedWebhook(
         { event: 'session.started', sessionId: 'sess-005' },
@@ -206,7 +210,7 @@ describe('VideoKycAdapter', () => {
           .mockResolvedValue({ sessionId: 'sess-006', sessionUrl: 'https://x/y' }),
       });
       const adapter = makeAdapter(client);
-      await adapter.initiateVerification(baseContext as any);
+      await adapter.initiateVerification(baseContext);
 
       await adapter.handleCallback(
         signedWebhook({
@@ -231,7 +235,7 @@ describe('VideoKycAdapter', () => {
           .mockResolvedValue({ sessionId: 'sess-007', sessionUrl: 'https://x/y' }),
       });
       const adapter = makeAdapter(client);
-      await adapter.initiateVerification(baseContext as any);
+      await adapter.initiateVerification(baseContext);
 
       await adapter.handleCallback(
         signedWebhook({
@@ -254,7 +258,7 @@ describe('VideoKycAdapter', () => {
           .mockResolvedValue({ sessionId: 'sess-008', sessionUrl: 'https://x/y' }),
       });
       const adapter = makeAdapter(client);
-      await adapter.initiateVerification(baseContext as any);
+      await adapter.initiateVerification(baseContext);
 
       await adapter.handleCallback(
         signedWebhook({ event: 'session.expired', sessionId: 'sess-008' }),
@@ -282,7 +286,7 @@ describe('VideoKycAdapter', () => {
           .mockResolvedValue({ sessionId: 'sess-009', sessionUrl: 'https://x/y' }),
       });
       const adapter = makeAdapter(client);
-      await adapter.initiateVerification(baseContext as any);
+      await adapter.initiateVerification(baseContext);
       await adapter.handleCallback(
         signedWebhook({
           event: 'session.failed',
@@ -295,16 +299,15 @@ describe('VideoKycAdapter', () => {
     });
 
     it('maps concurrent-session-limit-reached to RATE_LIMITED and retries session creation', async () => {
-      const client = makeMockClient({
-        createSession: jest
-          .fn()
-          .mockRejectedValueOnce({ code: 'concurrent-session-limit-reached' })
-          .mockResolvedValueOnce({ sessionId: 'sess-010', sessionUrl: 'https://x/y' }),
-      });
+      const createSession = jest
+        .fn()
+        .mockRejectedValueOnce({ code: 'concurrent-session-limit-reached' })
+        .mockResolvedValueOnce({ sessionId: 'sess-010', sessionUrl: 'https://x/y' });
+      const client = makeMockClient({ createSession });
       const adapter = makeAdapter(client);
-      const result = await adapter.initiateVerification(baseContext as any);
+      const result = await adapter.initiateVerification(baseContext);
       expect(result.vendorReferenceId).toBe('sess-010');
-      expect(client.createSession).toHaveBeenCalledTimes(2);
+      expect(createSession).toHaveBeenCalledTimes(2);
     });
 
     it('falls back to VENDOR_ERROR for an unmapped failure code', async () => {
@@ -314,7 +317,7 @@ describe('VideoKycAdapter', () => {
           .mockResolvedValue({ sessionId: 'sess-011', sessionUrl: 'https://x/y' }),
       });
       const adapter = makeAdapter(client);
-      await adapter.initiateVerification(baseContext as any);
+      await adapter.initiateVerification(baseContext);
       await adapter.handleCallback(
         signedWebhook({
           event: 'session.failed',
@@ -329,14 +332,13 @@ describe('VideoKycAdapter', () => {
 
   describe('timeout handling', () => {
     it('exhausts retries and surfaces the final error on session creation failure', async () => {
-      const client = makeMockClient({
-        createSession: jest.fn().mockRejectedValue({ code: 'poor-connectivity' }),
-      });
+      const createSession = jest.fn().mockRejectedValue({ code: 'poor-connectivity' });
+      const client = makeMockClient({ createSession });
       const adapter = makeAdapter(client);
-      await expect(adapter.initiateVerification(baseContext as any)).rejects.toMatchObject({
+      await expect(adapter.initiateVerification(baseContext)).rejects.toMatchObject({
         vendorErrorCode: 'poor-connectivity',
       });
-      expect(client.createSession).toHaveBeenCalledTimes(3); // initial + 2 retries
+      expect(createSession).toHaveBeenCalledTimes(3); // initial + 2 retries
     });
   });
 

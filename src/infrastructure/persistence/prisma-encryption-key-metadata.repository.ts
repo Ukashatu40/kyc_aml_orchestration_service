@@ -2,13 +2,9 @@
 import {
   EncryptionKeyMetadataRecord,
   EncryptionKeyMetadataRepositoryPort,
-  KeyStatus,
 } from '../../application/ports/encryption-key-metadata-repository.port';
 import { PrismaService } from './prisma.service';
-import type {
-  EncryptionKeyMetadata as PrismaRow,
-  KeyStatus as PrismaKeyStatus,
-} from '@prisma/client';
+import type { EncryptionKeyMetadata as PrismaRow } from '@prisma/client';
 
 export class PrismaEncryptionKeyMetadataRepository implements EncryptionKeyMetadataRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
@@ -51,7 +47,7 @@ export class PrismaEncryptionKeyMetadataRepository implements EncryptionKeyMetad
       kekVersion: row.kekVersion,
       createdAt: row.createdAt,
       rotatedAt: row.rotatedAt,
-      status: row.status as unknown as KeyStatus,
+      status: row.status,
       documentCount: row.documentCount,
     };
   }

@@ -2,11 +2,16 @@
 import { DigilockerAdapter } from './digilocker.adapter';
 import { DigilockerHttpClient } from './digilocker-http-client.interface';
 import { CircuitBreaker } from '../circuit-breaker';
-import { VendorNormalisedError } from '../../../application/ports/internal-error';
-import { InternalErrorCategory } from '../../../application/ports/kyc-vendor.port';
+import {
+  InternalErrorCategory,
+  VendorType,
+  VerificationContext,
+  WebhookPayload,
+} from '../../../application/ports/kyc-vendor.port';
+import { KycTier } from '../../../domain/value-objects/kyc-tier.enum';
 import { DocumentType } from '../../../domain/value-objects/document-type.enum';
 import { RetryPolicy } from '../retry.util';
-import { describe, it, expect, beforeEach, afterEach } from '@jest/globals';
+import { describe, it, expect } from '@jest/globals';
 
 const cbConfig = {
   vendorType: 'DIGILOCKER',
@@ -47,19 +52,28 @@ function makeAdapter(client: DigilockerHttpClient) {
   );
 }
 
-const baseContext = {
+const baseContext: VerificationContext = {
   customerId: 'cust-001',
   requestId: 'req-001',
-  tier: 'MINIMUM' as const,
+  tier: KycTier.MINIMUM,
   documentType: DocumentType.AADHAAR,
   metadata: {},
+};
+
+const minimalWebhookPayload: WebhookPayload = {
+  vendorType: VendorType.DIGILOCKER,
+  eventId: 'evt-001',
+  eventType: 'unknown',
+  signature: '',
+  rawBody: Buffer.from('{}'),
+  headers: {},
 };
 
 describe('DigilockerAdapter', () => {
   describe('initiateVerification', () => {
     it('returns an async initiation result with a reference ID', async () => {
       const adapter = makeAdapter(makeMockClient());
-      const result = await adapter.initiateVerification(baseContext as any);
+      const result = await adapter.initiateVerification(baseContext);
       expect(result.isAsync).toBe(true);
       expect(result.vendorReferenceId).toMatch(/^dgl-/);
     });
@@ -71,7 +85,7 @@ describe('DigilockerAdapter', () => {
         getConsentStatus: jest.fn().mockResolvedValue('GRANTED'),
       });
       const adapter = makeAdapter(client);
-      const { vendorReferenceId } = await adapter.initiateVerification(baseContext as any);
+      const { vendorReferenceId } = await adapter.initiateVerification(baseContext);
       const status = await adapter.checkStatus(vendorReferenceId);
       expect(status.status).toBe('IN_PROGRESS');
     });
@@ -81,7 +95,7 @@ describe('DigilockerAdapter', () => {
         getConsentStatus: jest.fn().mockResolvedValue('DENIED'),
       });
       const adapter = makeAdapter(client);
-      const { vendorReferenceId } = await adapter.initiateVerification(baseContext as any);
+      const { vendorReferenceId } = await adapter.initiateVerification(baseContext);
       const status = await adapter.checkStatus(vendorReferenceId);
       expect(status.status).toBe('FAILED');
     });
@@ -109,7 +123,7 @@ describe('DigilockerAdapter', () => {
         }),
       });
       const adapter = makeAdapter(client);
-      const { vendorReferenceId } = await adapter.initiateVerification(baseContext as any);
+      const { vendorReferenceId } = await adapter.initiateVerification(baseContext);
       const result = await adapter.fetchResult(vendorReferenceId);
       expect(result.success).toBe(true);
       expect(result.normalisedData.name).toBe('Test Customer');
@@ -120,7 +134,7 @@ describe('DigilockerAdapter', () => {
       const { vendorReferenceId } = await adapter.initiateVerification({
         ...baseContext,
         documentType: undefined,
-      } as any);
+      });
       await expect(adapter.fetchResult(vendorReferenceId)).rejects.toMatchObject({
         category: InternalErrorCategory.VALIDATION_ERROR,
       });
@@ -136,7 +150,7 @@ describe('DigilockerAdapter', () => {
         }),
       });
       const adapter = makeAdapter(client);
-      const { vendorReferenceId } = await adapter.initiateVerification(baseContext as any);
+      const { vendorReferenceId } = await adapter.initiateVerification(baseContext);
       await expect(adapter.fetchResult(vendorReferenceId)).rejects.toMatchObject({
         category: InternalErrorCategory.VALIDATION_ERROR,
         vendorErrorCode: 'invalid-signature',
@@ -150,7 +164,7 @@ describe('DigilockerAdapter', () => {
         fetchDocument: jest.fn().mockRejectedValue({ code: 'consent-expired' }),
       });
       const adapter = makeAdapter(client);
-      const { vendorReferenceId } = await adapter.initiateVerification(baseContext as any);
+      const { vendorReferenceId } = await adapter.initiateVerification(baseContext);
       await expect(adapter.fetchResult(vendorReferenceId)).rejects.toMatchObject({
         category: InternalErrorCategory.VALIDATION_ERROR,
         retryable: false,
@@ -162,7 +176,7 @@ describe('DigilockerAdapter', () => {
         fetchDocument: jest.fn().mockRejectedValue({ code: 'document-not-found' }),
       });
       const adapter = makeAdapter(client);
-      const { vendorReferenceId } = await adapter.initiateVerification(baseContext as any);
+      const { vendorReferenceId } = await adapter.initiateVerification(baseContext);
       await expect(adapter.fetchResult(vendorReferenceId)).rejects.toMatchObject({
         category: InternalErrorCategory.NOT_FOUND,
         retryable: false,
@@ -170,22 +184,21 @@ describe('DigilockerAdapter', () => {
     });
 
     it('maps rate-limited to RATE_LIMITED, retryable', async () => {
-      const client = makeMockClient({
-        fetchDocument: jest
-          .fn()
-          .mockRejectedValueOnce({ code: 'rate-limited' })
-          .mockResolvedValueOnce({
-            documentType: DocumentType.AADHAAR,
-            base64Content: 'x',
-            pkcs7Signature: 'sig',
-            extractedFields: { name: 'X', dateOfBirth: '1990-01-01', documentNumber: '1' },
-          }),
-      });
+      const fetchDocument = jest
+        .fn()
+        .mockRejectedValueOnce({ code: 'rate-limited' })
+        .mockResolvedValueOnce({
+          documentType: DocumentType.AADHAAR,
+          base64Content: 'x',
+          pkcs7Signature: 'sig',
+          extractedFields: { name: 'X', dateOfBirth: '1990-01-01', documentNumber: '1' },
+        });
+      const client = makeMockClient({ fetchDocument });
       const adapter = makeAdapter(client);
-      const { vendorReferenceId } = await adapter.initiateVerification(baseContext as any);
+      const { vendorReferenceId } = await adapter.initiateVerification(baseContext);
       const result = await adapter.fetchResult(vendorReferenceId);
       expect(result.success).toBe(true);
-      expect(client.fetchDocument).toHaveBeenCalledTimes(2); // retried once and succeeded
+      expect(fetchDocument).toHaveBeenCalledTimes(2); // retried once and succeeded
     });
 
     it('maps service-unavailable to VENDOR_UNAVAILABLE, retryable', async () => {
@@ -193,7 +206,7 @@ describe('DigilockerAdapter', () => {
         fetchDocument: jest.fn().mockRejectedValue({ code: 'service-unavailable' }),
       });
       const adapter = makeAdapter(client);
-      const { vendorReferenceId } = await adapter.initiateVerification(baseContext as any);
+      const { vendorReferenceId } = await adapter.initiateVerification(baseContext);
       await expect(adapter.fetchResult(vendorReferenceId)).rejects.toMatchObject({
         category: InternalErrorCategory.VENDOR_UNAVAILABLE,
         retryable: true,
@@ -205,7 +218,7 @@ describe('DigilockerAdapter', () => {
         fetchDocument: jest.fn().mockRejectedValue({ code: 'some-unmapped-code' }),
       });
       const adapter = makeAdapter(client);
-      const { vendorReferenceId } = await adapter.initiateVerification(baseContext as any);
+      const { vendorReferenceId } = await adapter.initiateVerification(baseContext);
       await expect(adapter.fetchResult(vendorReferenceId)).rejects.toMatchObject({
         category: InternalErrorCategory.VENDOR_ERROR,
       });
@@ -214,33 +227,31 @@ describe('DigilockerAdapter', () => {
 
   describe('retry behaviour', () => {
     it('exhausts retries and surfaces the final error after maxRetries', async () => {
-      const client = makeMockClient({
-        fetchDocument: jest.fn().mockRejectedValue({ code: 'rate-limited' }),
-      });
+      const fetchDocument = jest.fn().mockRejectedValue({ code: 'rate-limited' });
+      const client = makeMockClient({ fetchDocument });
       const adapter = makeAdapter(client);
-      const { vendorReferenceId } = await adapter.initiateVerification(baseContext as any);
+      const { vendorReferenceId } = await adapter.initiateVerification(baseContext);
       await expect(adapter.fetchResult(vendorReferenceId)).rejects.toMatchObject({
         vendorErrorCode: 'rate-limited',
       });
       // initial attempt + 3 retries = 4 calls
-      expect(client.fetchDocument).toHaveBeenCalledTimes(4);
+      expect(fetchDocument).toHaveBeenCalledTimes(4);
     });
 
     it('does not retry non-retryable errors', async () => {
-      const client = makeMockClient({
-        fetchDocument: jest.fn().mockRejectedValue({ code: 'document-not-found' }),
-      });
+      const fetchDocument = jest.fn().mockRejectedValue({ code: 'document-not-found' });
+      const client = makeMockClient({ fetchDocument });
       const adapter = makeAdapter(client);
-      const { vendorReferenceId } = await adapter.initiateVerification(baseContext as any);
+      const { vendorReferenceId } = await adapter.initiateVerification(baseContext);
       await expect(adapter.fetchResult(vendorReferenceId)).rejects.toBeDefined();
-      expect(client.fetchDocument).toHaveBeenCalledTimes(1);
+      expect(fetchDocument).toHaveBeenCalledTimes(1);
     });
   });
 
   describe('handleCallback — no webhook support', () => {
     it('always returns processed:false since Digilocker has no webhooks', async () => {
       const adapter = makeAdapter(makeMockClient());
-      const result = await adapter.handleCallback({} as any);
+      const result = await adapter.handleCallback(minimalWebhookPayload);
       expect(result.processed).toBe(false);
       expect(result.wasDuplicate).toBe(false);
     });

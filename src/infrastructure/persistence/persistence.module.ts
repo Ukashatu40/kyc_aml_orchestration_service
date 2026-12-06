@@ -16,7 +16,11 @@ import {
   AUDIT_TRAIL_PORT,
   VERIFICATION_STEP_REPOSITORY,
   ENCRYPTION_KEY_METADATA_REPOSITORY,
+  CUSTOMER_QUERY,
+  REQUEST_QUERY,
+  CUSTOMER_IDENTITY,
 } from './tokens';
+import { EncryptedCustomerIdentityReader } from '../encryption/customer-identity.codec';
 import { PrismaVerificationStepRepository } from './prisma-verification-step.repository';
 import { EncryptionKeyMetadataRepositoryPort } from '../../application/ports/encryption-key-metadata-repository.port';
 import { PrismaEncryptionKeyMetadataRepository } from './prisma-encryption-key-metadata.repository';
@@ -61,6 +65,13 @@ import { PrismaEncryptionKeyMetadataRepository } from './prisma-encryption-key-m
       inject: [PrismaService],
     },
     {
+      provide: CUSTOMER_IDENTITY,
+      useFactory: (enc: EncryptionService) => new EncryptedCustomerIdentityReader(enc),
+      inject: [EncryptionService],
+    },
+    { provide: CUSTOMER_QUERY, useExisting: CUSTOMER_REPOSITORY },
+    { provide: REQUEST_QUERY, useExisting: VERIFICATION_REQUEST_REPOSITORY },
+    {
       provide: DOCUMENT_REPOSITORY,
       useFactory: (prisma: PrismaService) => new PrismaDocumentRepository(prisma),
       inject: [PrismaService],
@@ -83,6 +94,9 @@ import { PrismaEncryptionKeyMetadataRepository } from './prisma-encryption-key-m
     KMS_PORT,
     CUSTOMER_REPOSITORY,
     VERIFICATION_REQUEST_REPOSITORY,
+    CUSTOMER_QUERY,
+    REQUEST_QUERY,
+    CUSTOMER_IDENTITY,
     DOCUMENT_REPOSITORY,
     AUDIT_TRAIL_PORT,
     VERIFICATION_STEP_REPOSITORY,

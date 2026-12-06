@@ -17,7 +17,7 @@ describe('CircuitBreaker', () => {
 
   it('passes through successful calls while CLOSED', async () => {
     const cb = new CircuitBreaker(config);
-    const result = await cb.execute(async () => 'ok');
+    const result = await cb.execute(() => Promise.resolve('ok'));
     expect(result).toBe('ok');
     expect(cb.getState()).toBe('CLOSED');
   });
@@ -26,7 +26,7 @@ describe('CircuitBreaker', () => {
     const cb = new CircuitBreaker(config);
     const fail = () =>
       cb
-        .execute(async () => {
+        .execute(() => {
           throw new Error('vendor down');
         })
         .catch(() => {});
@@ -44,7 +44,7 @@ describe('CircuitBreaker', () => {
     const cb = new CircuitBreaker({ ...config, minimumRequestsInWindow: 10 });
     const fail = () =>
       cb
-        .execute(async () => {
+        .execute(() => {
           throw new Error('down');
         })
         .catch(() => {});
@@ -55,7 +55,7 @@ describe('CircuitBreaker', () => {
 
   it('short-circuits immediately once OPEN, without invoking fn', async () => {
     const cb = new CircuitBreaker(config);
-    const fn = jest.fn(async () => {
+    const fn = jest.fn(() => {
       throw new Error('down');
     });
     for (let i = 0; i < 4; i++) {
@@ -72,7 +72,7 @@ describe('CircuitBreaker', () => {
     const cb = new CircuitBreaker({ ...config, openStateTimeoutMs: 10 });
     const fail = () =>
       cb
-        .execute(async () => {
+        .execute(() => {
           throw new Error('down');
         })
         .catch(() => {});
@@ -87,7 +87,7 @@ describe('CircuitBreaker', () => {
     const cb = new CircuitBreaker({ ...config, openStateTimeoutMs: 10 });
     const fail = () =>
       cb
-        .execute(async () => {
+        .execute(() => {
           throw new Error('down');
         })
         .catch(() => {});
@@ -95,7 +95,7 @@ describe('CircuitBreaker', () => {
     await new Promise((resolve) => setTimeout(resolve, 15));
     expect(cb.getState()).toBe('HALF_OPEN');
 
-    await cb.execute(async () => 'recovered');
+    await cb.execute(() => Promise.resolve('recovered'));
     expect(cb.getState()).toBe('CLOSED');
   });
 
@@ -103,7 +103,7 @@ describe('CircuitBreaker', () => {
     const cb = new CircuitBreaker({ ...config, openStateTimeoutMs: 10 });
     const fail = () =>
       cb
-        .execute(async () => {
+        .execute(() => {
           throw new Error('down');
         })
         .catch(() => {});
@@ -112,7 +112,7 @@ describe('CircuitBreaker', () => {
     expect(cb.getState()).toBe('HALF_OPEN');
 
     await cb
-      .execute(async () => {
+      .execute(() => {
         throw new Error('still down');
       })
       .catch(() => {});
@@ -123,7 +123,7 @@ describe('CircuitBreaker', () => {
     const cb = new CircuitBreaker({ ...config, openStateTimeoutMs: 10 });
     const fail = () =>
       cb
-        .execute(async () => {
+        .execute(() => {
           throw new Error('down');
         })
         .catch(() => {});
@@ -138,7 +138,9 @@ describe('CircuitBreaker', () => {
         }),
     );
     // second probe while first is in flight
-    await expect(cb.execute(async () => 'fast')).rejects.toThrow('probe already in flight');
+    await expect(cb.execute(() => Promise.resolve('fast'))).rejects.toThrow(
+      'probe already in flight',
+    );
     resolveSlow!();
     await slowProbe;
   });
@@ -150,7 +152,7 @@ describe('CircuitBreaker', () => {
 
     const fail = () =>
       cb
-        .execute(async () => {
+        .execute(() => {
           throw new Error('down');
         })
         .catch(() => {});
@@ -169,17 +171,17 @@ describe('CircuitBreaker', () => {
     const cb = new CircuitBreaker({ ...config, openStateTimeoutMs: 10 });
     const fail = () =>
       cb
-        .execute(async () => {
+        .execute(() => {
           throw new Error('down');
         })
         .catch(() => {});
     for (let i = 0; i < 4; i++) await fail();
     await new Promise((resolve) => setTimeout(resolve, 15));
-    await cb.execute(async () => 'recovered'); // closes
+    await cb.execute(() => Promise.resolve('recovered')); // closes
 
     // Immediately failing once more should NOT re-open on stale outcomes
     await cb
-      .execute(async () => {
+      .execute(() => {
         throw new Error('one-off');
       })
       .catch(() => {});

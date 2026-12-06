@@ -9,29 +9,36 @@ import {
 export class InMemoryTimerRepository implements TimerRepositoryPort {
   private readonly timers = new Map<string, ScheduledTimer>();
 
-  async save(timer: ScheduledTimer): Promise<void> {
+  save(timer: ScheduledTimer): Promise<void> {
     this.timers.set(timer.timerId, { ...timer });
+    return Promise.resolve();
   }
 
-  async findDue(asOf: Date): Promise<ScheduledTimer[]> {
-    return Array.from(this.timers.values()).filter(
-      (t) => t.firedAt === null && t.cancelledAt === null && t.fireAt <= asOf,
+  findDue(asOf: Date): Promise<ScheduledTimer[]> {
+    return Promise.resolve(
+      Array.from(this.timers.values()).filter(
+        (t) => t.firedAt === null && t.cancelledAt === null && t.fireAt <= asOf,
+      ),
     );
   }
 
-  async markFired(timerId: string, firedAt: Date): Promise<void> {
+  markFired(timerId: string, firedAt: Date): Promise<void> {
     const timer = this.timers.get(timerId);
     if (timer) timer.firedAt = firedAt;
+    return Promise.resolve();
   }
 
-  async markCancelled(timerId: string, cancelledAt: Date): Promise<void> {
+  markCancelled(timerId: string, cancelledAt: Date): Promise<void> {
     const timer = this.timers.get(timerId);
     if (timer) timer.cancelledAt = cancelledAt;
+    return Promise.resolve();
   }
 
-  async findByCustomerAndType(customerId: string, timerType: TimerType): Promise<ScheduledTimer[]> {
-    return Array.from(this.timers.values()).filter(
-      (t) => t.customerId === customerId && t.timerType === timerType,
+  findByCustomerAndType(customerId: string, timerType: TimerType): Promise<ScheduledTimer[]> {
+    return Promise.resolve(
+      Array.from(this.timers.values()).filter(
+        (t) => t.customerId === customerId && t.timerType === timerType,
+      ),
     );
   }
 }

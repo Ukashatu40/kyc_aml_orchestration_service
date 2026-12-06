@@ -3,10 +3,18 @@ import { VerificationRequest } from '../../domain/entities/verification-request.
 import { KycTier } from '../../domain/value-objects/kyc-tier.enum';
 import { VerificationStatus } from '../../domain/value-objects/verification-status.enum';
 import { VerificationRequestRepositoryPort } from '../../application/ports/verification-request-repository.port';
+import {
+  RequestListFilters,
+  RequestQueryPort,
+  RequestSummary,
+} from '../../application/ports/request-query.port';
+import { Page, PageQuery, toSkipTake } from '../../application/ports/pagination';
 import { PrismaService } from './prisma.service';
 import type { VerificationRequest as PrismaRequestRow } from '@prisma/client';
 
-export class PrismaVerificationRequestRepository implements VerificationRequestRepositoryPort {
+export class PrismaVerificationRequestRepository
+  implements VerificationRequestRepositoryPort, RequestQueryPort
+{
   constructor(private readonly prisma: PrismaService) {}
 
   async save(request: VerificationRequest): Promise<void> {
@@ -16,10 +24,10 @@ export class PrismaVerificationRequestRepository implements VerificationRequestR
       create: {
         requestId: props.requestId,
         customerId: props.customerId,
-        tier: props.tier as KycTier,
+        tier: props.tier,
         workflowConfigVersion: props.workflowConfigVersion,
         currentStep: props.currentStep,
-        status: props.status as VerificationStatus,
+        status: props.status,
         initiatedBy: props.initiatedBy,
         expiresAt: props.expiresAt,
         completedAt: props.completedAt ?? null,
@@ -27,7 +35,7 @@ export class PrismaVerificationRequestRepository implements VerificationRequestR
       },
       update: {
         currentStep: props.currentStep,
-        status: props.status as VerificationStatus,
+        status: props.status,
         completedAt: props.completedAt ?? null,
       },
     });
@@ -51,6 +59,37 @@ export class PrismaVerificationRequestRepository implements VerificationRequestR
       where: { expiresAt: { lte: before }, completedAt: null },
     });
     return rows.map((row) => this.toDomain(row));
+  }
+
+  async listRequests(query: PageQuery & RequestListFilters): Promise<Page<RequestSummary>> {
+    const where = {
+      ...(query.status ? { status: query.status } : {}),
+      ...(query.tier ? { tier: query.tier } : {}),
+      ...(query.customerId ? { customerId: query.customerId } : {}),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.verificationRequest.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        ...toSkipTake(query),
+      }),
+      this.prisma.verificationRequest.count({ where }),
+    ]);
+    return {
+      items: rows.map((row) => ({
+        requestId: row.requestId,
+        customerId: row.customerId,
+        tier: row.tier as unknown as KycTier,
+        status: row.status as unknown as VerificationStatus,
+        currentStep: row.currentStep,
+        createdAt: row.createdAt,
+        completedAt: row.completedAt,
+        expiresAt: row.expiresAt,
+      })),
+      page: query.page,
+      pageSize: query.pageSize,
+      total,
+    };
   }
 
   private toDomain(row: PrismaRequestRow): VerificationRequest {

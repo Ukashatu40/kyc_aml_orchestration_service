@@ -7,7 +7,7 @@ import {
 export class InMemoryEncryptionKeyMetadataRepository implements EncryptionKeyMetadataRepositoryPort {
   private readonly records = new Map<string, EncryptionKeyMetadataRecord>();
 
-  async recordKeyCreated(keyId: string, kekVersion: string, createdAt: Date): Promise<void> {
+  recordKeyCreated(keyId: string, kekVersion: string, createdAt: Date): Promise<void> {
     this.records.set(kekVersion, {
       keyId,
       kekVersion,
@@ -16,26 +16,29 @@ export class InMemoryEncryptionKeyMetadataRepository implements EncryptionKeyMet
       status: 'ACTIVE',
       documentCount: 0,
     });
+    return Promise.resolve();
   }
 
-  async recordKeyRotated(kekVersion: string, rotatedAt: Date): Promise<void> {
+  recordKeyRotated(kekVersion: string, rotatedAt: Date): Promise<void> {
     const record = this.records.get(kekVersion);
     if (record) {
       record.status = 'ROTATED';
       record.rotatedAt = rotatedAt;
     }
+    return Promise.resolve();
   }
 
-  async incrementDocumentCount(kekVersion: string): Promise<void> {
+  incrementDocumentCount(kekVersion: string): Promise<void> {
     const record = this.records.get(kekVersion);
     if (record) record.documentCount += 1;
+    return Promise.resolve();
   }
 
-  async findByKekVersion(kekVersion: string): Promise<EncryptionKeyMetadataRecord | null> {
-    return this.records.get(kekVersion) ?? null;
+  findByKekVersion(kekVersion: string): Promise<EncryptionKeyMetadataRecord | null> {
+    return Promise.resolve(this.records.get(kekVersion) ?? null);
   }
 
-  async findAll(): Promise<EncryptionKeyMetadataRecord[]> {
-    return Array.from(this.records.values());
+  findAll(): Promise<EncryptionKeyMetadataRecord[]> {
+    return Promise.resolve(Array.from(this.records.values()));
   }
 }

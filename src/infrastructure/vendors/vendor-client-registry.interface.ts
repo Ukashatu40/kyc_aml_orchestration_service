@@ -3,6 +3,8 @@ import { DigilockerHttpClient } from './digilocker/digilocker-http-client.interf
 import { CkycSoapClient } from './ckyc/ckyc-soap-client.interface';
 import { VideoKycHttpClient } from './video-kyc/video-kyc-http-client.interface';
 import { AmlScreeningHttpClient } from './aml-screening/aml-screening-http-client.interface';
+import { BvnHttpClient } from './bvn/bvn-http-client.interface';
+import { NinHttpClient } from './nin/nin-http-client.interface';
 
 /**
  * Bag of concrete transport clients the factory wires into adapters. One
@@ -15,4 +17,6 @@ export interface VendorClientRegistry {
   ckyc: CkycSoapClient;
   videoKyc: VideoKycHttpClient;
   amlScreening: AmlScreeningHttpClient;
+  bvn: BvnHttpClient;
+  nin: NinHttpClient;
 }

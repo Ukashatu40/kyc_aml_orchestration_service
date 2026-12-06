@@ -53,7 +53,7 @@ export class DigilockerAdapter implements KycVendorPort {
   async initiateVerification(context: VerificationContext): Promise<VendorInitiationResult> {
     return this.circuitBreaker.execute(async () => {
       return retryWithBackoff(
-        async () => {
+        () => {
           const consentId = randomUUID();
           const referenceId = `dgl-${consentId}`;
           this.sessions.set(referenceId, {
@@ -61,11 +61,11 @@ export class DigilockerAdapter implements KycVendorPort {
             consentId,
             context,
           });
-          return {
+          return Promise.resolve({
             vendorReferenceId: referenceId,
             isAsync: true,
             estimatedCompletionSeconds: 120,
-          };
+          });
         },
         this.retryPolicy,
         (err) => this.isRetryable(err),
@@ -140,19 +140,23 @@ export class DigilockerAdapter implements KycVendorPort {
     });
   }
 
-  async handleCallback(_payload: WebhookPayload): Promise<CallbackProcessingResult> {
-    return {
+  handleCallback(payload: WebhookPayload): Promise<CallbackProcessingResult> {
+    // Digilocker has no webhook model (Section A2.1, polling-only) — the
+    // parameter is kept to match KycVendorPort's shared signature across
+    // all four adapters, even though this one never acts on it.
+    void payload;
+    return Promise.resolve({
       processed: false,
       wasDuplicate: false,
-    };
+    });
   }
 
-  async getHealthStatus(): Promise<VendorHealthStatus> {
-    return {
+  getHealthStatus(): Promise<VendorHealthStatus> {
+    return Promise.resolve({
       vendorType: VendorType.DIGILOCKER,
       isHealthy: this.circuitBreaker.getState() === 'CLOSED',
       circuitBreakerState: this.circuitBreaker.getState(),
-    };
+    });
   }
 
   private requireSession(referenceId: string) {

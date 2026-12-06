@@ -8,6 +8,8 @@ import { DigilockerAdapter } from './digilocker/digilocker.adapter';
 import { CkycAdapter } from './ckyc/ckyc.adapter';
 import { VideoKycAdapter } from './video-kyc/video-kyc.adapter';
 import { AmlScreeningAdapter } from './aml-screening/aml-screening.adapter';
+import { BvnAdapter } from './bvn/bvn.adapter';
+import { NinAdapter } from './nin/nin.adapter';
 import { describe, expect, it, beforeAll } from '@jest/globals';
 
 function makeClients(): VendorClientRegistry {
@@ -26,6 +28,8 @@ function makeClients(): VendorClientRegistry {
       screenBatch: jest.fn(),
       registerOngoingMonitoring: jest.fn(),
     },
+    bvn: { verifyBvn: jest.fn() },
+    nin: { verifyNin: jest.fn() },
   };
 }
 
@@ -70,6 +74,20 @@ function makeConfig(overrides: Partial<VendorsYamlConfig> = {}): VendorsYamlConf
           webhookHmacSecret: 'TEST_AML_SECRET',
         },
         settings: { fuzzyMatchThreshold: 80 },
+      },
+      {
+        vendorType: VendorType.BVN,
+        enabled: true,
+        circuitBreaker: cbBlock,
+        credentialsEnvVars: {},
+        settings: {},
+      },
+      {
+        vendorType: VendorType.NIN,
+        enabled: true,
+        circuitBreaker: cbBlock,
+        credentialsEnvVars: {},
+        settings: {},
       },
     ],
     ...overrides,
@@ -118,6 +136,16 @@ describe('VendorAdapterFactory', () => {
       new InMemoryWebhookDeduplication(),
     );
     expect(factory.getAdapter(VendorType.AML_SCREENING)).toBeInstanceOf(AmlScreeningAdapter);
+  });
+
+  it('builds a BvnAdapter for VendorType.BVN and a NinAdapter for VendorType.NIN', () => {
+    const factory = new VendorAdapterFactory(
+      makeConfig(),
+      makeClients(),
+      new InMemoryWebhookDeduplication(),
+    );
+    expect(factory.getAdapter(VendorType.BVN)).toBeInstanceOf(BvnAdapter);
+    expect(factory.getAdapter(VendorType.NIN)).toBeInstanceOf(NinAdapter);
   });
 
   it('returns the same cached instance on repeated calls', () => {

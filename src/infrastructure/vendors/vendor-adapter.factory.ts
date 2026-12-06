@@ -8,6 +8,8 @@ import { DigilockerAdapter } from './digilocker/digilocker.adapter';
 import { CkycAdapter } from './ckyc/ckyc.adapter';
 import { VideoKycAdapter } from './video-kyc/video-kyc.adapter';
 import { AmlScreeningAdapter } from './aml-screening/aml-screening.adapter';
+import { BvnAdapter } from './bvn/bvn.adapter';
+import { NinAdapter } from './nin/nin.adapter';
 import { MetricsRegistry } from '../../infrastructure/monitoring/metrics.registry';
 
 /**
@@ -133,9 +135,15 @@ export class VendorAdapterFactory {
           this.dedup,
         );
 
+      case VendorType.BVN:
+        return new BvnAdapter(this.clients.bvn, circuitBreaker);
+
+      case VendorType.NIN:
+        return new NinAdapter(this.clients.nin, circuitBreaker);
+
       default: {
         const exhaustiveCheck: never = entry.vendorType;
-        throw new Error(`Unhandled vendor type in factory: ${exhaustiveCheck}`);
+        throw new Error(`Unhandled vendor type in factory: ${String(exhaustiveCheck)}`);
       }
     }
   }

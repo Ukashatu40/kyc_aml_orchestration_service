@@ -8,6 +8,7 @@ import { RetryPolicy } from '../retry.util';
 import {
   InternalErrorCategory,
   VendorType,
+  VerificationContext,
   WebhookPayload,
 } from '../../../application/ports/kyc-vendor.port';
 import { KycTier } from '../../../domain/value-objects/kyc-tier.enum';
@@ -59,20 +60,23 @@ function makeAdapter(
   );
 }
 
-function signedWebhook(body: object, eventId = 'evt-001'): WebhookPayload {
+function signedWebhook(
+  body: { event: string } & Record<string, unknown>,
+  eventId = 'evt-001',
+): WebhookPayload {
   const rawBody = Buffer.from(JSON.stringify({ eventId, ...body }));
   const signature = createHmac('sha256', WEBHOOK_SECRET).update(rawBody).digest('hex');
   return {
     vendorType: VendorType.AML_SCREENING,
     eventId,
-    eventType: (body as any).event,
+    eventType: body.event,
     signature,
     rawBody,
     headers: {},
   };
 }
 
-const baseContext = {
+const baseContext: VerificationContext = {
   customerId: 'cust-001',
   requestId: 'req-001',
   tier: KycTier.FULL,
@@ -113,7 +117,7 @@ describe('AmlScreeningAdapter', () => {
         }),
       });
       const adapter = makeAdapter(client);
-      const result = await adapter.initiateVerification(baseContext as any);
+      const result = await adapter.initiateVerification(baseContext);
       expect(result.isAsync).toBe(false);
       expect(result.vendorReferenceId).toBe('scr-001');
     });
@@ -124,30 +128,29 @@ describe('AmlScreeningAdapter', () => {
         adapter.initiateVerification({
           ...baseContext,
           metadata: { dateOfBirth: '1990-01-01' },
-        } as any),
+        }),
       ).rejects.toMatchObject({ category: InternalErrorCategory.VALIDATION_ERROR });
     });
 
     it('rejects when dateOfBirth is missing from context metadata', async () => {
       const adapter = makeAdapter(makeMockClient());
       await expect(
-        adapter.initiateVerification({ ...baseContext, metadata: { fullName: 'X' } } as any),
+        adapter.initiateVerification({ ...baseContext, metadata: { fullName: 'X' } }),
       ).rejects.toMatchObject({ category: InternalErrorCategory.VALIDATION_ERROR });
     });
 
     it('signs the outbound request', async () => {
-      const client = makeMockClient({
-        screenRealTime: jest.fn().mockResolvedValue({
-          vendorScreeningId: 'scr-002',
-          matchCount: 0,
-          matches: [],
-          highestRiskScore: 0,
-          highestConfidence: 0,
-        }),
+      const screenRealTime = jest.fn().mockResolvedValue({
+        vendorScreeningId: 'scr-002',
+        matchCount: 0,
+        matches: [],
+        highestRiskScore: 0,
+        highestConfidence: 0,
       });
+      const client = makeMockClient({ screenRealTime });
       const adapter = makeAdapter(client);
-      await adapter.initiateVerification(baseContext as any);
-      const [, signature] = (client.screenRealTime as jest.Mock).mock.calls[0];
+      await adapter.initiateVerification(baseContext);
+      const [, signature] = screenRealTime.mock.calls[0] as [unknown, string];
       expect(typeof signature).toBe('string');
       expect(signature.length).toBe(64); // hex-encoded SHA-256
     });
@@ -180,7 +183,7 @@ describe('AmlScreeningAdapter', () => {
         }),
       });
       const adapter = makeAdapter(client);
-      const { vendorReferenceId } = await adapter.initiateVerification(baseContext as any);
+      const { vendorReferenceId } = await adapter.initiateVerification(baseContext);
       const result = await adapter.fetchResult(vendorReferenceId);
       expect(result.normalisedData.matchCount).toBe(2);
       expect(result.normalisedData.requiresDisposition).toBe(true);
@@ -197,7 +200,7 @@ describe('AmlScreeningAdapter', () => {
         }),
       });
       const adapter = makeAdapter(client);
-      const { vendorReferenceId } = await adapter.initiateVerification(baseContext as any);
+      const { vendorReferenceId } = await adapter.initiateVerification(baseContext);
       const result = await adapter.fetchResult(vendorReferenceId);
       expect(result.normalisedData.requiresDisposition).toBe(false);
     });
@@ -343,34 +346,32 @@ describe('AmlScreeningAdapter', () => {
 
   describe('error code mapping', () => {
     it('maps quota-exceeded to RATE_LIMITED, retryable, and recovers on retry', async () => {
-      const client = makeMockClient({
-        screenRealTime: jest
-          .fn()
-          .mockRejectedValueOnce({ code: 'quota-exceeded' })
-          .mockResolvedValueOnce({
-            vendorScreeningId: 'scr-005',
-            matchCount: 0,
-            matches: [],
-            highestRiskScore: 0,
-            highestConfidence: 0,
-          }),
-      });
+      const screenRealTime = jest
+        .fn()
+        .mockRejectedValueOnce({ code: 'quota-exceeded' })
+        .mockResolvedValueOnce({
+          vendorScreeningId: 'scr-005',
+          matchCount: 0,
+          matches: [],
+          highestRiskScore: 0,
+          highestConfidence: 0,
+        });
+      const client = makeMockClient({ screenRealTime });
       const adapter = makeAdapter(client);
-      const result = await adapter.initiateVerification(baseContext as any);
+      const result = await adapter.initiateVerification(baseContext);
       expect(result.vendorReferenceId).toBe('scr-005');
-      expect(client.screenRealTime).toHaveBeenCalledTimes(2);
+      expect(screenRealTime).toHaveBeenCalledTimes(2);
     });
 
     it('maps invalid-entity to VALIDATION_ERROR, non-retryable', async () => {
-      const client = makeMockClient({
-        screenRealTime: jest.fn().mockRejectedValue({ code: 'invalid-entity' }),
-      });
+      const screenRealTime = jest.fn().mockRejectedValue({ code: 'invalid-entity' });
+      const client = makeMockClient({ screenRealTime });
       const adapter = makeAdapter(client);
-      await expect(adapter.initiateVerification(baseContext as any)).rejects.toMatchObject({
+      await expect(adapter.initiateVerification(baseContext)).rejects.toMatchObject({
         category: InternalErrorCategory.VALIDATION_ERROR,
         retryable: false,
       });
-      expect(client.screenRealTime).toHaveBeenCalledTimes(1);
+      expect(screenRealTime).toHaveBeenCalledTimes(1);
     });
 
     it('maps service-degraded to VENDOR_UNAVAILABLE, retryable', async () => {
@@ -378,7 +379,7 @@ describe('AmlScreeningAdapter', () => {
         screenRealTime: jest.fn().mockRejectedValue({ code: 'service-degraded' }),
       });
       const adapter = makeAdapter(client);
-      await expect(adapter.initiateVerification(baseContext as any)).rejects.toMatchObject({
+      await expect(adapter.initiateVerification(baseContext)).rejects.toMatchObject({
         category: InternalErrorCategory.VENDOR_UNAVAILABLE,
         retryable: true,
       });
@@ -389,7 +390,7 @@ describe('AmlScreeningAdapter', () => {
         screenRealTime: jest.fn().mockRejectedValue({ code: 'brand-new-code' }),
       });
       const adapter = makeAdapter(client);
-      await expect(adapter.initiateVerification(baseContext as any)).rejects.toMatchObject({
+      await expect(adapter.initiateVerification(baseContext)).rejects.toMatchObject({
         category: InternalErrorCategory.VENDOR_ERROR,
       });
     });
@@ -397,14 +398,13 @@ describe('AmlScreeningAdapter', () => {
 
   describe('timeout and retry exhaustion', () => {
     it('exhausts retries and surfaces the final error', async () => {
-      const client = makeMockClient({
-        screenRealTime: jest.fn().mockRejectedValue({ code: 'quota-exceeded' }),
-      });
+      const screenRealTime = jest.fn().mockRejectedValue({ code: 'quota-exceeded' });
+      const client = makeMockClient({ screenRealTime });
       const adapter = makeAdapter(client);
-      await expect(adapter.initiateVerification(baseContext as any)).rejects.toMatchObject({
+      await expect(adapter.initiateVerification(baseContext)).rejects.toMatchObject({
         vendorErrorCode: 'quota-exceeded',
       });
-      expect(client.screenRealTime).toHaveBeenCalledTimes(3); // initial + 2 retries
+      expect(screenRealTime).toHaveBeenCalledTimes(3); // initial + 2 retries
     });
   });
 

@@ -1,4 +1,6 @@
 // src/infrastructure/vendors/circuit-breaker.ts
+import { InternalErrorCategory } from '../../application/ports/kyc-vendor.port';
+import { VendorNormalisedError } from '../../application/ports/internal-error';
 export type CircuitState = 'CLOSED' | 'OPEN' | 'HALF_OPEN';
 
 export interface CircuitBreakerConfig {
@@ -63,12 +65,25 @@ export class CircuitBreaker {
     const currentState = this.getState();
 
     if (currentState === 'OPEN') {
-      throw new Error(`Circuit breaker OPEN for vendor ${this.config.vendorType}`);
+      // A normalised, retryable error — not a plain Error — so callers see
+      // "vendor unavailable" (503) rather than an unexplained 500, and the
+      // workflow can wait for recovery instead of treating it as a failure.
+      throw new VendorNormalisedError(
+        InternalErrorCategory.VENDOR_UNAVAILABLE,
+        true,
+        'circuit-open',
+        this.config.vendorType,
+        `Circuit breaker OPEN for vendor ${this.config.vendorType}`,
+      );
     }
 
     if (currentState === 'HALF_OPEN') {
       if (this.halfOpenProbeInFlight) {
-        throw new Error(
+        throw new VendorNormalisedError(
+          InternalErrorCategory.VENDOR_UNAVAILABLE,
+          true,
+          'circuit-half-open',
+          this.config.vendorType,
           `Circuit breaker HALF_OPEN for vendor ${this.config.vendorType} — probe already in flight`,
         );
       }

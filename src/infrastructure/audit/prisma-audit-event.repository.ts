@@ -5,6 +5,14 @@ import { EncryptionService } from '../encryption/encryption.service';
 import { PrismaService } from '../persistence/prisma.service';
 import type { AuditEvent as PrismaAuditEventRow } from '@prisma/client';
 
+interface SerialisedEnvelope {
+  ciphertext: string;
+  iv: string;
+  authTag: string;
+  encryptedDek: string;
+  kekVersion: string;
+}
+
 export interface AuditEventQueryFilters {
   customerId?: string;
   eventType?: string;
@@ -69,7 +77,7 @@ export class PrismaAuditEventRepository implements AuditTrailPort {
         customerId: props.customerId,
         eventType: props.eventType,
         eventVersion: props.eventVersion,
-        actorType: props.actorType as AuditActorType,
+        actorType: props.actorType,
         actorId: props.actorId,
         correlationId: props.correlationId,
         // Envelope-encrypted payload is serialised into the single
@@ -84,6 +92,30 @@ export class PrismaAuditEventRepository implements AuditTrailPort {
     });
 
     return event;
+  }
+
+  /** One page of a customer's trail in chain (chronological) order, with filters applied in the database; only this page's rows are decrypted. */
+  async findByCustomerPage(
+    customerId: string,
+    filters: Omit<AuditEventQueryFilters, 'customerId'>,
+    query: { page: number; pageSize: number },
+  ): Promise<{ events: AuditEvent[]; total: number }> {
+    const where = {
+      customerId,
+      eventType: filters.eventType,
+      actorId: filters.actorId,
+      createdAt: { gte: filters.dateFrom, lte: filters.dateTo },
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.auditEvent.findMany({
+        where,
+        orderBy: { createdAt: 'asc' },
+        skip: (query.page - 1) * query.pageSize,
+        take: query.pageSize,
+      }),
+      this.prisma.auditEvent.count({ where }),
+    ]);
+    return { events: await Promise.all(rows.map((row) => this.toDomain(row))), total };
   }
 
   async findByCustomer(
@@ -160,7 +192,7 @@ export class PrismaAuditEventRepository implements AuditTrailPort {
     encryptedDek: Buffer;
     kekVersion: string;
   } {
-    const parsed = JSON.parse(serialised.toString('utf-8'));
+    const parsed = JSON.parse(serialised.toString('utf-8')) as SerialisedEnvelope;
     return {
       ciphertext: Buffer.from(parsed.ciphertext, 'base64'),
       iv: Buffer.from(parsed.iv, 'base64'),
@@ -181,7 +213,7 @@ export class PrismaAuditEventRepository implements AuditTrailPort {
       actorType: row.actorType as unknown as AuditActorType,
       actorId: row.actorId,
       correlationId: row.correlationId,
-      eventPayload: JSON.parse(decryptedPayload.toString('utf-8')),
+      eventPayload: JSON.parse(decryptedPayload.toString('utf-8')) as Record<string, unknown>,
       previousEventHash: row.previousEventHash,
       eventHash: row.eventHash,
       createdAt: row.createdAt,

@@ -5,17 +5,18 @@ import { WebhookDeduplicationPort } from '../../application/ports/webhook-dedupl
 export class InMemoryWebhookDeduplication implements WebhookDeduplicationPort {
   private readonly seen = new Map<string, number>(); // eventId -> expiryTimestampMs
 
-  async hasBeenProcessed(eventId: string): Promise<boolean> {
+  hasBeenProcessed(eventId: string): Promise<boolean> {
     const expiry = this.seen.get(eventId);
-    if (expiry === undefined) return false;
+    if (expiry === undefined) return Promise.resolve(false);
     if (Date.now() > expiry) {
       this.seen.delete(eventId);
-      return false;
+      return Promise.resolve(false);
     }
-    return true;
+    return Promise.resolve(true);
   }
 
-  async markProcessed(eventId: string, ttlSeconds: number): Promise<void> {
+  markProcessed(eventId: string, ttlSeconds: number): Promise<void> {
     this.seen.set(eventId, Date.now() + ttlSeconds * 1000);
+    return Promise.resolve();
   }
 }

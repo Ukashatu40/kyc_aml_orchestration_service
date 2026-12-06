@@ -6,17 +6,20 @@ import { DocumentRepositoryPort } from '../../application/ports/document-reposit
 export class InMemoryDocumentRepository implements DocumentRepositoryPort {
   private readonly documents = new Map<string, Document>();
 
-  async save(document: Document): Promise<void> {
+  save(document: Document): Promise<void> {
     this.documents.set(document.documentId, document);
+    return Promise.resolve();
   }
 
-  async findById(documentId: string): Promise<Document | null> {
-    return this.documents.get(documentId) ?? null;
+  findById(documentId: string): Promise<Document | null> {
+    return Promise.resolve(this.documents.get(documentId) ?? null);
   }
 
-  async findActiveByCustomer(customerId: string): Promise<Document[]> {
-    return Array.from(this.documents.values()).filter(
-      (d) => d.toProps().customerId === customerId && d.isActive,
+  findActiveByCustomer(customerId: string): Promise<Document[]> {
+    return Promise.resolve(
+      Array.from(this.documents.values()).filter(
+        (d) => d.toProps().customerId === customerId && d.isActive,
+      ),
     );
   }
 }

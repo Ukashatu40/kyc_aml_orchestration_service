@@ -4,11 +4,6 @@ import { readFileSync, existsSync, writeFileSync, renameSync, mkdirSync } from '
 import { dirname } from 'path';
 import { KmsPort, WrappedKey } from '../../application/ports/kms.port';
 
-interface KekRecord {
-  version: string;
-  key: Buffer; // 32 bytes, AES-256
-}
-
 /**
  * File-backed KMS simulation for local development and this project's
  * scope, matching the interface a real KMS would expose (Section A3.6:
@@ -81,11 +76,15 @@ export class LocalFileKms implements KmsPort {
     if (existsSync(this.keyStorePath)) {
       let raw: { currentVersion?: string; keks?: Array<{ version: string; keyBase64: string }> };
       try {
-        raw = JSON.parse(readFileSync(this.keyStorePath, 'utf-8'));
+        raw = JSON.parse(readFileSync(this.keyStorePath, 'utf-8')) as {
+          currentVersion?: string;
+          keks?: Array<{ version: string; keyBase64: string }>;
+        };
       } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
         throw new Error(
           `Keystore file at ${this.keyStorePath} exists but is not valid JSON. ` +
-            `Delete it to force regeneration (dev only — never do this against a real KEK in production). Original error: ${err}`,
+            `Delete it to force regeneration (dev only — never do this against a real KEK in production). Original error: ${message}`,
         );
       }
       if (!raw.currentVersion || !Array.isArray(raw.keks) || raw.keks.length === 0) {
@@ -115,10 +114,7 @@ export class LocalFileKms implements KmsPort {
       }
       return raw.currentVersion;
     }
-    const version = 'v1';
-    this.keksByVersion.set(version, randomBytes(32));
-    this.persist();
-    return version;
+    return this.regenerateKeyStore();
   }
 
   private persist(): void {
@@ -144,6 +140,10 @@ export class LocalFileKms implements KmsPort {
     this.keksByVersion.clear();
     const version = 'v1';
     this.keksByVersion.set(version, randomBytes(32));
+    // Must be set before persist(): persist() serialises it, and a file written
+    // without currentVersion reads as malformed on the next boot and is
+    // regenerated, silently changing the key every restart.
+    this.currentVersion = version;
     this.persist();
     return version;
   }

@@ -60,33 +60,44 @@ export class CkycAdapter implements KycVendorPort {
     private readonly uploadRetryPolicy: RetryPolicy = CKYC_UPLOAD_RETRY,
   ) {}
 
-  async initiateVerification(context: VerificationContext): Promise<VendorInitiationResult> {
-    this.assertCertificateNotExpired();
-    const panOrCustomerId = this.extractPan(context);
-    const referenceId = `ckyc-${randomUUID()}`;
-    this.operations.set(referenceId, {
-      kind: 'SEARCH_THEN_DOWNLOAD',
-      panOrCustomerId,
-      context,
+  initiateVerification(context: VerificationContext): Promise<VendorInitiationResult> {
+    // Not `async` (no await needed), but assertCertificateNotExpired/
+    // extractPan can throw synchronously — wrapping the body in
+    // Promise.resolve().then() converts that throw into a proper Promise
+    // rejection instead of a synchronous throw at call time, which is what
+    // callers of an async-shaped port method expect.
+    return Promise.resolve().then(() => {
+      this.assertCertificateNotExpired();
+      const panOrCustomerId = this.extractPan(context);
+      const referenceId = `ckyc-${randomUUID()}`;
+      this.operations.set(referenceId, {
+        kind: 'SEARCH_THEN_DOWNLOAD',
+        panOrCustomerId,
+        context,
+      });
+      return {
+        vendorReferenceId: referenceId,
+        isAsync: false,
+        estimatedCompletionSeconds: 5,
+      };
     });
-    return {
-      vendorReferenceId: referenceId,
-      isAsync: false,
-      estimatedCompletionSeconds: 5,
-    };
   }
 
-  async checkStatus(referenceId: string): Promise<VendorStatusResult> {
+  checkStatus(referenceId: string): Promise<VendorStatusResult> {
     // CKYC is synchronous end-to-end (no async callback model) — status is
     // always resolved by the time fetchResult can be called. This method
     // exists to satisfy the port contract for orchestration engines that
-    // poll uniformly across vendors.
-    const op = this.requireOperation(referenceId);
-    return {
-      vendorReferenceId: referenceId,
-      status: 'IN_PROGRESS',
-      rawVendorStatus: op.kind,
-    };
+    // poll uniformly across vendors. See initiateVerification's comment for
+    // why this is Promise.resolve().then() rather than plain synchronous
+    // code: requireOperation can throw and must reject, not throw.
+    return Promise.resolve().then(() => {
+      const op = this.requireOperation(referenceId);
+      return {
+        vendorReferenceId: referenceId,
+        status: 'IN_PROGRESS' as const,
+        rawVendorStatus: op.kind,
+      };
+    });
   }
 
   async fetchResult(referenceId: string): Promise<VendorVerificationResult> {
@@ -121,10 +132,11 @@ export class CkycAdapter implements KycVendorPort {
             const uploadResult = await this.soapClient.upload(uploadRecord);
 
             if (!uploadResult.success || !uploadResult.kin) {
-              throw {
-                code: uploadResult.errorCode ?? 'unknown-upload-failure',
-                message: 'CKYC upload did not return a KIN',
+              const uploadError = new Error('CKYC upload did not return a KIN') as Error & {
+                code: string;
               };
+              uploadError.code = uploadResult.errorCode ?? 'unknown-upload-failure';
+              throw uploadError;
             }
             if (!KIN_PATTERN.test(uploadResult.kin)) {
               throw new VendorNormalisedError(
@@ -195,30 +207,36 @@ export class CkycAdapter implements KycVendorPort {
   }
 
   /** CKYC has no webhook model (pure SOAP request/response) — never called in practice. */
-  async handleCallback(_payload: WebhookPayload): Promise<CallbackProcessingResult> {
-    return { processed: false, wasDuplicate: false };
+  handleCallback(payload: WebhookPayload): Promise<CallbackProcessingResult> {
+    void payload;
+    return Promise.resolve({ processed: false, wasDuplicate: false });
   }
 
-  async getHealthStatus(): Promise<VendorHealthStatus> {
-    return {
+  getHealthStatus(): Promise<VendorHealthStatus> {
+    return Promise.resolve({
       vendorType: VendorType.CKYC,
       isHealthy: this.circuitBreaker.getState() === 'CLOSED' && !this.isCertificateExpired(),
       circuitBreakerState: this.circuitBreaker.getState(),
-    };
+    });
   }
 
   private buildUploadRecord(op: CkycOperation): CkycUploadRecord {
     const metadata = op.context.metadata;
     return {
       customerId: op.context.customerId,
-      name: String(metadata.name ?? ''),
-      dateOfBirth: String(metadata.dateOfBirth ?? ''),
-      address: String(metadata.address ?? ''),
+      name: this.asString(metadata.name),
+      dateOfBirth: this.asString(metadata.dateOfBirth),
+      address: this.asString(metadata.address),
       panNumber: op.panOrCustomerId,
       documents: Array.isArray(metadata.documents)
         ? (metadata.documents as CkycUploadRecord['documents'])
         : [],
     };
+  }
+
+  /** metadata values are `unknown` (VerificationContext.metadata) — narrows to string rather than String()-coercing, which would silently stringify an unexpected object/array to "[object Object]". */
+  private asString(value: unknown): string {
+    return typeof value === 'string' ? value : '';
   }
 
   private extractPan(context: VerificationContext): string {

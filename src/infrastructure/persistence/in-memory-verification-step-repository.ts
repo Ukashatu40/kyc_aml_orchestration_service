@@ -7,13 +7,14 @@ import {
 export class InMemoryVerificationStepRepository implements VerificationStepRepositoryPort {
   private readonly steps: VerificationStepRecord[] = [];
 
-  async saveMany(steps: VerificationStepRecord[]): Promise<void> {
+  saveMany(steps: VerificationStepRecord[]): Promise<void> {
     this.steps.push(...steps.map((s) => ({ ...s })));
+    return Promise.resolve();
   }
 
-  async findByRequestId(requestId: string): Promise<VerificationStepRecord[]> {
-    return this.steps
-      .filter((s) => s.requestId === requestId)
-      .sort((a, b) => a.stepOrder - b.stepOrder);
+  findByRequestId(requestId: string): Promise<VerificationStepRecord[]> {
+    return Promise.resolve(
+      this.steps.filter((s) => s.requestId === requestId).sort((a, b) => a.stepOrder - b.stepOrder),
+    );
   }
 }

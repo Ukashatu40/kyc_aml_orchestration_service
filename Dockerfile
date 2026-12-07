@@ -42,4 +42,10 @@ RUN mkdir -p secrets && chown -R node:node /app
 USER node
 
 EXPOSE 3000
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/main"]
+# Migrations run at boot. Before commit e9109de, 20260719201826_enforce_audit_append_only
+# named the database `kyc_orchestration`, so on any other database it failed, and it failed
+# atomically (nothing was left behind). A database holding that failed record blocks every
+# later deploy (P3009). Only if deploy fails, mark that one migration rolled back and retry
+# once; `resolve` refuses unless the migration really is in a failed state, so any other
+# failure still stops the container.
+CMD ["sh", "-c", "npx prisma migrate deploy || { npx prisma migrate resolve --rolled-back 20260719201826_enforce_audit_append_only && npx prisma migrate deploy; } && node dist/main"]

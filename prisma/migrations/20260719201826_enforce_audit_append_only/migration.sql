@@ -1,12 +1,16 @@
+-- kyc_app_role models the least-privilege grants an application login would get. It is NOLOGIN:
+-- a hosted database is reachable from the internet, and a login role with a password committed
+-- here would be an open door. An operator who wants it as a login sets one out of band:
+--   ALTER ROLE kyc_app_role LOGIN PASSWORD '<secret>';
+-- The database name is resolved at run time, so this applies whatever the database is called.
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'kyc_app_role') THEN
-    CREATE ROLE kyc_app_role LOGIN PASSWORD 'change_me_in_production';
+    CREATE ROLE kyc_app_role NOLOGIN;
   END IF;
+  EXECUTE format('GRANT CONNECT ON DATABASE %I TO kyc_app_role', current_database());
 END
 $$;
-
-GRANT CONNECT ON DATABASE kyc_orchestration TO kyc_app_role;
 GRANT USAGE ON SCHEMA public TO kyc_app_role;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO kyc_app_role;

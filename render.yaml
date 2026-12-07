@@ -70,4 +70,6 @@ services:
   - type: keyvalue
     name: kyc-orchestration-redis
     plan: free
+    # Same region as the web service: the internal hostname only resolves within a region.
+    region: frankfurt
     ipAllowList: []
